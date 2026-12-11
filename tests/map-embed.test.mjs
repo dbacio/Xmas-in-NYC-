@@ -114,7 +114,7 @@ function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https
     removeChild(node) { node.parentNode = null; }
   };
 
-  const store = new Map(items ? [["cult_leaders_nyc_2026_v6", JSON.stringify(items)]] : []);
+  const store = new Map(items ? [["cult_leaders_nyc_2026_v7", JSON.stringify(items)]] : []);
   vm.runInContext(SCRIPT, vm.createContext({
     window: win,
     document: {
@@ -162,13 +162,13 @@ test("Day Map, All Map, and Sandbox Map mount keyless Leaflet maps and clean up 
 
   app.click("switch-tab", { "data-tab": "allmap" });
   assert.equal(dayMap.removed, true);
-  assert.equal(app.maps[1].markers.length, 19);
+  assert.equal(app.maps[1].markers.length, 26);
   assert.equal(app.maps[1].polylines.length, 5);
 
   app.click("open-sandbox");
   app.click("toggle-sandbox-map");
   const sbxMap = app.maps[2];
-  assert.equal(sbxMap.markers.length, 11);
+  assert.equal(sbxMap.markers.length, 10);
   app.click("close-modal");
   assert.equal(sbxMap.removed, true);
 });
