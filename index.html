@@ -767,6 +767,29 @@
       justify-content: center;
       box-shadow: var(--shadow-sm);
     }
+    .map-locate-btn {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 15;
+      min-height: 34px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      background: var(--parchment);
+      border: 1.5px solid var(--evergreen);
+      color: var(--evergreen);
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: var(--shadow-sm);
+    }
+    .map-locate-btn.active {
+      background: #E0F2FE;
+      border-color: #0284C7;
+      color: #075985;
+    }
 
     .map-sidebar {
       max-height: 460px;
@@ -1413,6 +1436,186 @@
         return { lat: 40.7195, lng: -73.9920 };
       }
 
+      function cleanAddressForMaps(addr) {
+        if (!addr) return "";
+        return String(addr)
+          .replace(/\([^)]*\)/g, "")
+          .replace(/,\s*\d+(?:st|nd|rd|th)\s+Floor/gi, "")
+          .replace(/\s+/g, " ")
+          .replace(/\s+,/g, ",")
+          .replace(/,\s*,+/g, ",")
+          .replace(/^,\s*|,\s*$/g, "")
+          .trim();
+      }
+
+      function hasStreetNumber(addr) {
+        return /^\d+[A-Za-z0-9-]*\s+[A-Za-z0-9]/.test(cleanAddressForMaps(addr));
+      }
+
+      function isGenericStopTitle(title) {
+        return /\b(home base|check-?in|checkout|downtime|refresh|stroll|walk|airport transfer|comedy show|on broadway|winter village)\b/i.test(title || "");
+      }
+
+      function buildGoogleMapsQuery(item) {
+        if (item && item.id === "HOME_BASE") {
+          return HOME_BASE.name + ", " + HOME_BASE.address;
+        }
+        if (item && item.id === "USER_LOCATION" && typeof item.lat === "number" && isFinite(item.lat) && typeof item.lng === "number" && isFinite(item.lng)) {
+          return item.lat.toFixed(6) + "," + item.lng.toFixed(6);
+        }
+        var cleanAddr = cleanAddressForMaps(item && item.address);
+        var rawTitle = item && item.title ? String(item.title).replace(/^★\s*Home Base:\s*/i, "").trim() : "";
+        if (hasStreetNumber(cleanAddr)) {
+          if (rawTitle && !isGenericStopTitle(rawTitle)) {
+            return rawTitle + ", " + cleanAddr;
+          }
+          return cleanAddr;
+        }
+        if (item && item.coordsInferred && rawTitle && !isGenericStopTitle(rawTitle)) {
+          return cleanAddr ? rawTitle + ", " + cleanAddr : rawTitle + ", New York, NY";
+        }
+        if (item && typeof item.lat === "number" && isFinite(item.lat) && typeof item.lng === "number" && isFinite(item.lng)) {
+          return item.lat.toFixed(6) + "," + item.lng.toFixed(6);
+        }
+        return cleanAddr || rawTitle || HOME_BASE.address;
+      }
+
+      function buildGoogleMapsPlaceUrl(item) {
+        return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(buildGoogleMapsQuery(item));
+      }
+
+      function buildGoogleMapsRouteUrl(stops) {
+        var baseClean = cleanAddressForMaps(HOME_BASE.address).toLowerCase();
+        var routeStops = (stops || []).slice();
+        while (routeStops.length > 0 && cleanAddressForMaps(routeStops[0].address).toLowerCase() === baseClean) {
+          routeStops.shift();
+        }
+        if (routeStops.length === 0) {
+          return buildGoogleMapsPlaceUrl(HOME_BASE);
+        }
+        var origin = encodeURIComponent(HOME_BASE.address);
+        var dest = encodeURIComponent(buildGoogleMapsQuery(routeStops[routeStops.length - 1]));
+        var waypoints = routeStops.length > 1
+          ? "&waypoints=" + routeStops.slice(0, -1).map(function (s) {
+              return encodeURIComponent(buildGoogleMapsQuery(s));
+            }).join("%7C")
+          : "";
+        var travelMode = routeStops.length > 1 ? "walking" : "transit";
+        return "https://www.google.com/maps/dir/?api=1&origin=" + origin + "&destination=" + dest + waypoints + "&travelmode=" + travelMode;
+      }
+
+      var geoWatchId = null;
+      var autoGeoChecked = false;
+
+      function isSandboxModalOpen() {
+        var mr = document.getElementById("modal-root");
+        return !!(mr && !mr.classList.contains("hidden") && mr.innerHTML.indexOf("Holiday Idea Sandbox") !== -1);
+      }
+
+      function refreshMapsForLocation() {
+        if (isSandboxModalOpen()) {
+          renderSandboxModal();
+        }
+        if (state.activeTab === "daymap") {
+          renderDayMapView();
+        } else if (state.activeTab === "allmap") {
+          renderAllMapView();
+        }
+      }
+
+      function formatGeoErrorToast(err) {
+        if (err && err.code === 1) {
+          return "Location blocked — enable location permissions to see yourself on the map";
+        }
+        if (err && err.code === 3) {
+          return "Location timed out — try again outdoors or near a window";
+        }
+        return "Unable to determine your location right now";
+      }
+
+      function startGeoWatch() {
+        if (geoWatchId !== null) return;
+        if (!navigator.geolocation || typeof navigator.geolocation.watchPosition !== "function") return;
+        try {
+          geoWatchId = navigator.geolocation.watchPosition(
+            function (pos) {
+              state.userCoords = {
+                lat: pos.coords.latitude,
+                lng: pos.coords.longitude,
+                accuracy: pos.coords.accuracy
+              };
+              refreshMapsForLocation();
+            },
+            function (err) {
+              if (err && err.code === 1 && geoWatchId !== null) {
+                if (typeof navigator.geolocation.clearWatch === "function") {
+                  try { navigator.geolocation.clearWatch(geoWatchId); } catch (e) {}
+                }
+                geoWatchId = null;
+              }
+            },
+            { enableHighAccuracy: true, maximumAge: 10000, timeout: 10000 }
+          );
+        } catch (err) {}
+      }
+
+      function requestUserLocation(opts) {
+        var cfg = opts || {};
+        if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== "function") {
+          if (!cfg.silent) showToast("Location unavailable in this browser", true);
+          if (typeof cfg.onError === "function") cfg.onError({ code: 2 });
+          return;
+        }
+        if (!cfg.silent) showToast("📍 Finding your location...");
+        try {
+          navigator.geolocation.getCurrentPosition(
+            function (pos) {
+              state.userCoords = {
+                lat: pos.coords.latitude,
+                lng: pos.coords.longitude,
+                accuracy: pos.coords.accuracy
+              };
+              startGeoWatch();
+              if (cfg.selectUserPin) state.selectedPinId = "USER_LOCATION";
+              if (typeof cfg.onSuccess === "function") {
+                cfg.onSuccess(state.userCoords);
+              } else {
+                refreshMapsForLocation();
+                if (!cfg.silent) showToast("📍 Showing your current location");
+              }
+            },
+            function (err) {
+              if (typeof cfg.onError === "function") {
+                cfg.onError(err);
+              } else if (!cfg.silent) {
+                showToast(formatGeoErrorToast(err), true);
+              }
+            },
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+          );
+        } catch (err) {
+          if (typeof cfg.onError === "function") cfg.onError(err);
+          else if (!cfg.silent) showToast("Unable to determine your location right now", true);
+        }
+      }
+
+      function maybeAutoLocate() {
+        if (autoGeoChecked || state.userCoords) return;
+        if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== "function") return;
+        autoGeoChecked = true;
+        if (navigator.permissions && typeof navigator.permissions.query === "function") {
+          try {
+            navigator.permissions.query({ name: "geolocation" }).then(function (status) {
+              if (status && status.state === "granted") {
+                requestUserLocation({ silent: true });
+              }
+            }).catch(function () {});
+          } catch (err) {}
+        } else {
+          requestUserLocation({ silent: true });
+        }
+      }
+
       function categoryBadgeStyle(cat) {
         var map = {
           "Dining": "background:#FFE4E6; color:#9F1239;",
@@ -1483,7 +1686,7 @@
             ? '<div style="background:#FFFDF9; border:2px dashed #DFD5BE; border-radius:16px; padding:22px; text-align:center; font-size:13px; color:#52525B;">No stops match your current filters for ' + esc(meta.label) + '.</div>'
             : stops.map(function (item) {
                 var isVoted = !!state.votedIds[item.id];
-                var gmaps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(item.title + " " + item.address);
+                var gmaps = buildGoogleMapsPlaceUrl(item);
                 var commentCount = Array.isArray(item.comments) ? item.comments.length : 0;
 
                 return (
@@ -1523,7 +1726,7 @@
                           '<option value="12/14/2026"' + (item.day === "12/14/2026" ? " selected" : "") + '>Mon 12/14</option>' +
                           '<option value="SANDBOX">🎁 Sandbox</option>' +
                         '</select>' +
-                        '<a class="mini-btn primary" href="' + gmaps + '" target="_blank" rel="noopener noreferrer">Maps ↗</a>' +
+                        '<a class="mini-btn primary" href="' + esc(gmaps) + '" target="_blank" rel="noopener noreferrer">Maps ↗</a>' +
                       '</div>' +
                     '</div>' +
                   '</article>'
@@ -1607,18 +1810,35 @@
         }).join("");
 
         var userMarkup = "";
-        if (userCoords) {
+        var hasValidUser = !!(userCoords && typeof userCoords.lat === "number" && isFinite(userCoords.lat) && typeof userCoords.lng === "number" && isFinite(userCoords.lng));
+        if (hasValidUser) {
           var uxy = projectSvg(userCoords.lat, userCoords.lng);
+          var isUserSel = selectedPinId === "USER_LOCATION";
           userMarkup =
-            '<g transform="translate(' + uxy.x.toFixed(1) + ',' + uxy.y.toFixed(1) + ')">' +
+            '<g transform="translate(' + uxy.x.toFixed(1) + ',' + uxy.y.toFixed(1) + ')" style="cursor:pointer;" data-action="select-pin" data-pin="USER_LOCATION">' +
+              (isUserSel ? '<circle r="22" fill="#0284C7" opacity="0.22" />' : '') +
               '<circle r="15" fill="#0284C7" opacity="0.24" />' +
               '<circle r="7" fill="#0284C7" stroke="#FFFFFF" stroke-width="2.5" />' +
             '</g>';
         }
 
-        var selectedObj = selectedPinId === "HOME_BASE"
-          ? { id: "HOME_BASE", title: "★ Home Base: Moxy NYC LES", time: "Home Base", address: HOME_BASE.address }
-          : pins.filter(function (x) { return x.id === selectedPinId; })[0];
+        var selectedObj = null;
+        if (selectedPinId === "HOME_BASE") {
+          selectedObj = { id: "HOME_BASE", title: "★ Home Base: Moxy NYC LES", time: "Home Base", address: HOME_BASE.address, lat: HOME_BASE.lat, lng: HOME_BASE.lng };
+        } else if (selectedPinId === "USER_LOCATION" && hasValidUser) {
+          var dMoxy = haversineMiles(HOME_BASE.lat, HOME_BASE.lng, userCoords.lat, userCoords.lng);
+          var accStr = userCoords.accuracy && isFinite(userCoords.accuracy) ? " • ~" + Math.round(userCoords.accuracy) + "m accuracy" : "";
+          selectedObj = {
+            id: "USER_LOCATION",
+            title: "📍 Your Current Location",
+            time: "Live GPS",
+            address: dMoxy.toFixed(1) + " mi from Moxy NYC LES" + accStr,
+            lat: userCoords.lat,
+            lng: userCoords.lng
+          };
+        } else {
+          selectedObj = pins.filter(function (x) { return x.id === selectedPinId; })[0];
+        }
 
         var infoCard = selectedObj
           ? '<div class="map-pin-info">' +
@@ -1626,7 +1846,7 @@
                 '<div style="font-size:10px; font-weight:800; text-transform:uppercase; color:#B91C1C;">' + esc(selectedObj.time) + '</div>' +
                 '<div style="font-size:13px; font-weight:800; color:#18181B;">' + esc(selectedObj.title) + '</div>' +
                 '<div style="font-size:11px; color:#52525B;">' + esc(selectedObj.address) + '</div>' +
-                '<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(selectedObj.title + " " + selectedObj.address) + '" target="_blank" rel="noopener noreferrer" style="display:inline-block; margin-top:4px; font-size:11px; font-weight:800; color:#143628; text-decoration:underline;">Open in Google Maps ↗</a>' +
+                '<a href="' + esc(buildGoogleMapsPlaceUrl(selectedObj)) + '" target="_blank" rel="noopener noreferrer" style="display:inline-block; margin-top:4px; font-size:11px; font-weight:800; color:#143628; text-decoration:underline;">Open in Google Maps ↗</a>' +
               '</div>' +
               '<button type="button" class="close-btn" style="width:30px; height:30px; font-size:14px;" data-action="select-pin" data-pin="">✕</button>' +
             '</div>'
@@ -1676,6 +1896,7 @@
                 '</g>' +
               '</g>' +
             '</svg>' +
+            '<button type="button" class="map-locate-btn' + (hasValidUser ? ' active' : '') + '" data-action="locate-me">📍 My Location</button>' +
             '<div class="map-zoom-controls">' +
               '<button type="button" class="zoom-btn" data-action="map-zoom" data-delta="0.4">+</button>' +
               '<button type="button" class="zoom-btn" data-action="map-zoom" data-delta="-0.4">−</button>' +
@@ -1710,14 +1931,7 @@
           .filter(function (s) { return s.day === dayKey; })
           .sort(function (a, b) { return (a.mins || 900) - (b.mins || 900); });
 
-        var gmapsRouteUrl = stops.length === 0
-          ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(HOME_BASE.address)
-          : "https://www.google.com/maps/dir/?api=1&origin=" + encodeURIComponent(HOME_BASE.address) +
-            "&destination=" + encodeURIComponent(stops[stops.length - 1].address) +
-            (stops.length > 1
-              ? "&waypoints=" + stops.slice(0, -1).map(function (s) { return encodeURIComponent(s.address); }).join("|")
-              : "") +
-            "&travelmode=transit";
+        var gmapsRouteUrl = buildGoogleMapsRouteUrl(stops);
 
         var dayButtons = DAY_ORDER.map(function (dk) {
           var m = DAY_META[dk];
@@ -1734,6 +1948,7 @@
             color: meta.color,
             lat: s.lat || HOME_BASE.lat,
             lng: s.lng || HOME_BASE.lng,
+            coordsInferred: !!s.coordsInferred,
             title: s.title,
             time: meta.label + " • " + s.time,
             address: s.address
@@ -1744,9 +1959,10 @@
           ? [{ color: meta.color, points: [{ lat: HOME_BASE.lat, lng: HOME_BASE.lng }].concat(pins) }]
           : [];
 
+        maybeAutoLocate();
         var mapVisual = state.dayMapMode === "osm"
           ? buildOsmEmbedHtml(stops)
-          : buildVectorMapSvg(pins, routes, null, state.selectedPinId, state.mapZoom);
+          : buildVectorMapSvg(pins, routes, state.userCoords, state.selectedPinId, state.mapZoom);
 
         var prevLat = HOME_BASE.lat, prevLng = HOME_BASE.lng, prevName = "Moxy NYC LES";
         var sidebarRows =
@@ -1793,7 +2009,7 @@
               '<div style="display:flex; flex-direction:column; gap:6px; width:100%;">' +
                 '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">' +
                   '<strong style="font-size:14px; color:#143628;">🗺️ ' + esc(meta.full) + ' Route (' + stops.length + ' stops)</strong>' +
-                  '<a href="' + gmapsRouteUrl + '" target="_blank" rel="noopener noreferrer" class="mini-btn primary">Full Day Route in Google Maps ↗</a>' +
+                  '<a href="' + esc(gmapsRouteUrl) + '" target="_blank" rel="noopener noreferrer" class="mini-btn primary">Full Day Route in Google Maps ↗</a>' +
                 '</div>' +
                 '<div class="day-pills-scroll">' + dayButtons + '</div>' +
                 '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:4px;">' +
@@ -1841,6 +2057,7 @@
               color: meta.color,
               lat: s.lat || HOME_BASE.lat,
               lng: s.lng || HOME_BASE.lng,
+              coordsInferred: !!s.coordsInferred,
               title: s.title,
               time: meta.label + " • " + s.time,
               address: s.address
@@ -1851,9 +2068,10 @@
           }
         });
 
+        maybeAutoLocate();
         var mapVisual = state.allMapMode === "osm"
           ? buildOsmEmbedHtml(filtered)
-          : buildVectorMapSvg(pins, routes, null, state.selectedPinId, state.mapZoom);
+          : buildVectorMapSvg(pins, routes, state.userCoords, state.selectedPinId, state.mapZoom);
 
         var sidebarHtml =
           '<div class="sidebar-row" style="background:#FEF2F2;" data-action="select-pin" data-pin="HOME_BASE">' +
@@ -2014,6 +2232,7 @@
             color: "#143628",
             lat: e.item.lat || HOME_BASE.lat,
             lng: e.item.lng || HOME_BASE.lng,
+            coordsInferred: !!e.item.coordsInferred,
             title: e.item.title,
             time: "🎁 Sandbox Idea",
             address: e.item.address
@@ -2338,6 +2557,14 @@
               state.allMapMode = mode;
               renderAllMapView();
             }
+          } else if (action === "locate-me") {
+            if (state.userCoords) {
+              state.selectedPinId = "USER_LOCATION";
+              refreshMapsForLocation();
+              requestUserLocation({ silent: true });
+            } else {
+              requestUserLocation({ selectUserPin: true, silent: false });
+            }
           } else if (action === "select-pin") {
             var pin = target.getAttribute("data-pin");
             state.selectedPinId = pin ? (state.selectedPinId === pin ? null : pin) : null;
@@ -2391,27 +2618,25 @@
             state.sandboxSort = target.getAttribute("data-sort") || "votes";
             renderSandboxModal();
           } else if (action === "sandbox-gps") {
-            if (!navigator.geolocation) {
-              showToast("GPS unavailable—sorting by distance from Moxy LES");
-              state.sandboxSort = "hotel";
-              renderSandboxModal();
-              return;
+            var hadCoords = !!(state.userCoords && isFinite(state.userCoords.lat) && isFinite(state.userCoords.lng));
+            if (hadCoords) {
+              state.sandboxSort = "gps";
+              if (isSandboxModalOpen()) renderSandboxModal();
             }
-            showToast("📍 Locating your phone...");
-            navigator.geolocation.getCurrentPosition(
-              function (pos) {
-                state.userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            requestUserLocation({
+              silent: hadCoords,
+              onSuccess: function () {
                 state.sandboxSort = "gps";
-                renderSandboxModal();
-                showToast("📍 Sorted by closest to you!");
+                if (isSandboxModalOpen()) renderSandboxModal();
+                if (!hadCoords) showToast("📍 Sorted by closest to you!");
               },
-              function () {
+              onError: function (err) {
+                if (hadCoords) return;
                 state.sandboxSort = "hotel";
-                renderSandboxModal();
-                showToast("Location blocked—showing distance from Moxy LES");
-              },
-              { timeout: 6000 }
-            );
+                if (isSandboxModalOpen()) renderSandboxModal();
+                showToast(formatGeoErrorToast(err), true);
+              }
+            });
           } else if (action === "toggle-sandbox-map") {
             state.sandboxMapOpen = !state.sandboxMapOpen;
             renderSandboxModal();
@@ -2526,6 +2751,7 @@
             address: address,
             lat: coords.lat,
             lng: coords.lng,
+            coordsInferred: true,
             transit: String(fd.get("transit") || "").trim(),
             notes: String(fd.get("notes") || "").trim(),
             votes: 1,
@@ -2541,6 +2767,8 @@
           var target = state.items.filter(function (i) { return i.id === editId; })[0];
           if (!target) return;
           var efd = new FormData(form);
+          var prevTitle = target.title;
+          var prevAddr = target.address;
           target.title = String(efd.get("title") || target.title).trim();
           target.day = String(efd.get("day") || target.day);
           target.time = String(efd.get("time") || target.time).trim();
@@ -2550,9 +2778,12 @@
           target.address = String(efd.get("address") || target.address).trim();
           target.transit = String(efd.get("transit") || "").trim();
           target.notes = String(efd.get("notes") || "").trim();
-          var updatedCoords = inferCoords(target.title + " " + target.address);
-          target.lat = updatedCoords.lat;
-          target.lng = updatedCoords.lng;
+          if (target.title !== prevTitle || target.address !== prevAddr) {
+            var updatedCoords = inferCoords(target.title + " " + target.address);
+            target.lat = updatedCoords.lat;
+            target.lng = updatedCoords.lng;
+            target.coordsInferred = true;
+          }
 
           saveItems(state.items);
           closeModal();
