@@ -1357,7 +1357,9 @@
       /* =====================================================================
          1. COMPLETE BASELINE DATA (DEC 10–14, 2026 + IDEA SANDBOX)
          ===================================================================== */
-      var STORAGE_KEY = "cult_leaders_nyc_2026_v6";
+      // v7: itinerary re-synced from the Google Sheet. Older saved copies are migrated in loadItems().
+      var STORAGE_KEY = "cult_leaders_nyc_2026_v7";
+      var LEGACY_STORAGE_KEY = "cult_leaders_nyc_2026_v6";
       var USER_KEY = "cult_leaders_nyc_username_v6";
 
       var HOME_BASE = {
@@ -1369,52 +1371,62 @@
       };
 
       var DAY_META = {
-        "12/10/2026": { label: "Thu 12/10", full: "Thursday, Dec 10, 2026", sub: "Arrival & Lower East Side Kickoff", emoji: "✈️", color: "#4338CA" },
-        "12/11/2026": { label: "Fri 12/11", full: "Friday, Dec 11, 2026", sub: "Bagels, Miracle on 9th & Indian Tasting Menu", emoji: "🎄", color: "#143628" },
-        "12/12/2026": { label: "Sat 12/12", full: "Saturday, Dec 12, 2026", sub: "Holiday Markets, East Village Drinks, Ramen & Comedy", emoji: "🥂", color: "#D97706" },
-        "12/13/2026": { label: "Sun 12/13", full: "Sunday, Dec 13, 2026", sub: "Kopitiam, Overstory, Oh, Mary! & COTE Finale", emoji: "🎭", color: "#B91C1C" },
-        "12/14/2026": { label: "Mon 12/14", full: "Monday, Dec 14, 2026", sub: "Departure Morning & Airport Transfers", emoji: "🧳", color: "#0369A1" }
+        "12/10/2026": { label: "Thu 12/10", full: "Thursday, Dec 10, 2026", sub: "Late Arrival at JFK & Moxy Check-in", emoji: "✈️", color: "#4338CA" },
+        "12/11/2026": { label: "Fri 12/11", full: "Friday, Dec 11, 2026", sub: "Russ & Daughters, Holiday Windows, Miracle on 9th & Indienne", emoji: "🎄", color: "#143628" },
+        "12/12/2026": { label: "Sat 12/12", full: "Saturday, Dec 12, 2026", sub: "Brooklyn Heights, Cocktails, NR & Late-Night Comedy", emoji: "🥂", color: "#D97706" },
+        "12/13/2026": { label: "Sun 12/13", full: "Sunday, Dec 13, 2026", sub: "Kopitiam, Central Park, Overstory, Oh, Mary! & COTE", emoji: "🎭", color: "#B91C1C" },
+        "12/14/2026": { label: "Mon 12/14", full: "Monday, Dec 14, 2026", sub: "Breakfast, Checkout & JFK Departure", emoji: "🧳", color: "#0369A1" }
       };
 
       var DAY_ORDER = ["12/10/2026", "12/11/2026", "12/12/2026", "12/13/2026", "12/14/2026"];
 
       var BASELINE_ITEMS = [
+        // Synced from the "Cult Leaders Takeover NYC" Google Sheet (last edited Dec 10, 2026).
+        // Sheet categories map to page categories: Cocktails→Drinks, Breakfast/Lunch/Dinner→Dining,
+        // Sightseeing/Free time→Activity, Entertainment→Show/Nightlife, Travel/logistics→Hotel.
+
         // THU 12/10
-        { id: "thu-1", day: "12/10/2026", time: "4:00 PM", mins: 960, confirmed: true, category: "Hotel", title: "Hotel Check-in: Moxy NYC LES", address: "145 Bowery, New York, NY 10002", lat: 40.7195, lng: -73.9939, transit: "JFK/LGA/EWR taxi or subway to Bowery / Grand St", notes: "Drop bags, settle in, roof drinks if weather holds.", votes: 3, comments: [] },
-        { id: "thu-2", day: "12/10/2026", time: "7:30 PM", mins: 1170, confirmed: false, category: "Drinks", title: "Evening Cocktails & LES Walk", address: "Lower East Side / Bowery, NY 10002", lat: 40.7189, lng: -73.9905, transit: "2 min walk east from Moxy LES", notes: "Warm up with holiday cocktails nearby or Double Chicken Please / Attaboy.", votes: 4, comments: [] },
+        { id: "thu-1", day: "12/10/2026", time: "11:30 PM", mins: 1410, confirmed: true, category: "Hotel", title: "Arrival at JFK → Moxy NYC Lower East Side", address: "145 Bowery, New York, NY 10002", lat: 40.7195, lng: -73.9939, transit: "JFK → Moxy LES by taxi, or AirTrain + subway", notes: "Land at 10:30pm, get to hotel by 11:30pm. JFK → hotel → sleep. Four adults staying at Moxy NYC Lower East Side.", votes: 3, comments: [] },
+        { id: "thu-beekman", day: "12/10/2026", time: "Late Night", mins: 1435, confirmed: false, category: "Drinks", title: "The Beekman / Bar Room", address: "123 Nassau St, New York, NY 10038", lat: 40.7111, lng: -74.0068, transit: "", notes: "Fully booked, but worth attempting walk-in. · Reservation: Recommended", votes: 0, comments: [] },
 
         // FRI 12/11
-        { id: "fri-1", day: "12/11/2026", time: "12:00 PM", mins: 720, confirmed: true, category: "Dining", title: "Russ & Daughters Cafe", address: "127 Orchard St, New York, NY 10002", lat: 40.7196, lng: -73.9896, transit: "5 min walk east from Moxy LES", notes: "Confirmed brunch/lunch! Classic bagels, lox, caviar & babka.", votes: 6, comments: [] },
-        { id: "fri-2", day: "12/11/2026", time: "2:00 PM", mins: 840, confirmed: false, category: "Shopping", title: "Holiday Vintage & Soho/LES Stroll", address: "Orchard St & Ludlow St, NY 10002", lat: 40.7205, lng: -73.9885, transit: "1 min walk around Orchard St", notes: "Browse Lower East Side boutiques before 4 PM drinks.", votes: 3, comments: [] },
-        { id: "fri-3", day: "12/11/2026", time: "4:00 PM", mins: 960, confirmed: true, category: "Drinks", title: "Miracle on 9th Street", address: "649 E 9th St (Cabinet), New York, NY 10009", lat: 40.7263, lng: -73.9792, transit: "18 min walk north or 8 min Uber / M14 bus", notes: "Confirmed Priority 1 holiday kitsch cocktail pop-up!", votes: 7, comments: [] },
-        { id: "fri-4", day: "12/11/2026", time: "6:30 PM", mins: 1110, confirmed: false, category: "Activity", title: "Pre-Dinner Downtime / Hotel Refresh", address: "145 Bowery, New York, NY 10002", lat: 40.7195, lng: -73.9939, transit: "15 min walk back to Moxy LES", notes: "Rest feet & change before 9:30 PM tasting menu.", votes: 2, comments: [] },
-        { id: "fri-5", day: "12/11/2026", time: "9:30 PM", mins: 1290, confirmed: true, category: "Dining", title: "Indienne NYC", address: "Flatiron / NoMad, New York, NY 10010", lat: 40.7429, lng: -73.9885, transit: "16 min subway (B/D or 6 to 23rd/28th St)", notes: "Confirmed 9:30 PM progressive Indian tasting menu (~2–2.5 hrs).", votes: 6, comments: [] },
+        { id: "fri-1", day: "12/11/2026", time: "12:00 PM", mins: 720, confirmed: true, category: "Dining", title: "Russ & Daughters Cafe", address: "127 Orchard St, New York, NY 10002", lat: 40.7196, lng: -73.9896, transit: "5 min walk east from Moxy LES", notes: "12–1:30 pm. The trip’s only Jewish deli stop. Four-person visits are walk-in. Weekday before conventional lunch aims to reduce the wait, not eliminate it. · Reservation: Check-in & leave", votes: 6, comments: [] },
+        { id: "sat-1", day: "12/11/2026", time: "Afternoon", mins: 840, confirmed: false, category: "Shopping", title: "Bryant Park Winter Village", address: "42nd St & 6th Ave, New York, NY 10018", lat: 40.7536, lng: -73.9832, transit: "18 min B/D train from Grand St to 42nd St–Bryant Park", notes: "Head straight to holiday shops rather than saving them for late afternoon. Supplied itinerary lists Friday opening at 11 a.m. and shopping season covering the trip.", votes: 5, comments: [] },
+        { id: "fri-windows", day: "12/11/2026", time: "Afternoon", mins: 870, confirmed: false, category: "Activity", title: "Fifth Avenue windows → Rockefeller Center", address: "Fifth Ave & W 49th St, New York, NY 10020", lat: 40.7585, lng: -73.9786, transit: "~10 min walk up 5th Ave from Bryant Park", notes: "Compact sightseeing cluster. Taxi for the initial hop if needed. Visit before after-work crowds rather than targeting dusk. Trade-off: less dramatic lighting.", votes: 0, comments: [] },
+        { id: "fri-3", day: "12/11/2026", time: "4:00 PM", mins: 960, confirmed: true, category: "Drinks", title: "Miracle on 9th Street", address: "649 E 9th St (Cabinet), New York, NY 10009", lat: 40.7263, lng: -73.9792, transit: "18 min walk north or 8 min Uber / M14 bus from Moxy", notes: "Target with a reservation. Reservation page exists per supplied itinerary, but December 2026 operating dates and availability remain unverified. Popular holiday experience, not a quiet-bar promise. · Reservation: Booked", votes: 7, comments: [] },
+        { id: "fri-5", day: "12/11/2026", time: "9:30 PM", mins: 1290, confirmed: true, category: "Dining", title: "Indienne", address: "515 W 38th St, New York, NY 10018", lat: 40.7578, lng: -73.9985, transit: "Nearest subway: 34 St–Hudson Yards (7)", notes: "Tableside barbecue and grilled black cod provide cooked-beef and seafood choices. Reservation target subject to availability. COTE is an alternative, not a second compulsory steak dinner. · Reservation: Booked @ 9:30", votes: 6, comments: [] },
 
         // SAT 12/12
-        { id: "sat-1", day: "12/12/2026", time: "12:30 PM", mins: 750, confirmed: false, category: "Activity", title: "Bryant Park Winter Village & 5th Ave Windows", address: "42nd St & 6th Ave, New York, NY 10018", lat: 40.7536, lng: -73.9832, transit: "18 min B/D train from Grand St to 42nd St–Bryant Park", notes: "Holiday market stalls, hot cider, walk up 5th Ave to Rockefeller Tree.", votes: 5, comments: [] },
-        { id: "sat-2", day: "12/12/2026", time: "4:00 PM", mins: 960, confirmed: true, category: "Drinks", title: "schmuck.", address: "97 First Ave, East Village, NY 10003", lat: 40.7265, lng: -73.9866, transit: "15 min downtown subway (F to 2nd Ave) or 12 min walk from Moxy", notes: "Confirmed 4:00 PM cocktail reservation in East Village.", votes: 6, comments: [] },
-        { id: "sat-3", day: "12/12/2026", time: "5:00 PM", mins: 1020, confirmed: true, category: "Drinks", title: "Love Thy Neighbor", address: "93 First Ave, East Village, NY 10003", lat: 40.7263, lng: -73.9868, transit: "1 min walk next door on 1st Ave", notes: "Confirmed 5:00 PM round two right next door.", votes: 5, comments: [] },
-        { id: "sat-4", day: "12/12/2026", time: "9:00 PM", mins: 1260, confirmed: true, category: "Dining", title: "NR", address: "339 E 75th St, Upper East Side, NY 10021", lat: 40.7703, lng: -73.9562, transit: "22 min uptown Q/6 train from Astor Pl/14th St to 72nd/77th St", notes: "Confirmed 9:00 PM ramen & inventive cocktails (~75–90 min).", votes: 6, comments: [] },
-        { id: "sat-5", day: "12/12/2026", time: "11:30 PM", mins: 1410, confirmed: true, category: "Nightlife", title: "Village Underground Comedy Show", address: "130 W 3rd St, Greenwich Village, NY 10012", lat: 40.7307, lng: -74.0009, transit: "22 min downtown F/M train from 72nd St to W 4th St — arrive 30 min early for back/side seating & phone pouches", notes: "Confirmed late-night stand-up! 2-item minimum.", votes: 7, comments: [] },
+        { id: "sat-coffee", day: "12/12/2026", time: "Brunch/Lunch", mins: 630, confirmed: false, category: "Dining", title: "Coffee & Snack near the hotel", address: "Lower East Side (near hotel), New York, NY 10002", lat: 40.7205, lng: -73.9925, transit: "Walk from Moxy LES", notes: "Venue flexible. No timed commitment until heading to Brooklyn.", votes: 0, comments: [] },
+        { id: "sat-lunch", day: "12/12/2026", time: "Brunch/Lunch", mins: 750, confirmed: false, category: "Dining", title: "Flexible Brooklyn lunch", address: "Brooklyn Heights / Downtown Brooklyn, NY 11201", lat: 40.6930, lng: -73.9910, transit: "F train from Delancey St–Essex St to York St or Jay St–MetroTech", notes: "Keep lunch casual rather than interrupting the afternoon with another reservation. Venue not selected.", votes: 0, comments: [] },
+        { id: "sat-heights", day: "12/12/2026", time: "Afternoon", mins: 840, confirmed: false, category: "Activity", title: "Brooklyn Heights historic stroll", address: "Brooklyn Heights, Brooklyn, NY 11201", lat: 40.6960, lng: -73.9955, transit: "", notes: "One deliberate longer stroll: compact loop of historic residential streets. Brief Promenade detour only if weather cooperates. District’s 19th-century architecture meets the history interest without a museum commitment.", votes: 0, comments: [] },
+        { id: "sbx-4", day: "12/12/2026", time: "Afternoon", mins: 900, confirmed: false, category: "Shopping", title: "Atlantic Avenue design shopping", address: "372 Atlantic Ave, Brooklyn, NY 11217", lat: 40.6874, lng: -73.9854, transit: "Short walk or taxi from Brooklyn Heights", notes: "Prioritize The Primary Essentials for home objects and Collier West for vintage furnishings, decorative pieces, and jewelry. Clustered shops fit interests better than a broad weekend shopping circuit.", votes: 4, comments: [] },
+        { id: "sat-2", day: "12/12/2026", time: "4:00 PM", mins: 960, confirmed: true, category: "Drinks", title: "schmuck.", address: "97 First Ave, East Village, NY 10003", lat: 40.7265, lng: -73.9866, transit: "F train back to 2nd Ave, or 12 min walk from Moxy", notes: "Avant-garde culinary cocktails with irreverent twists, clarified fizzy slushies, bold creative bar bites. Walk-ins encouraged; high-energy hip-hop soundtrack. · Reservation: Walk-ins", votes: 6, comments: [] },
+        { id: "sat-3", day: "12/12/2026", time: "5:00 PM", mins: 1020, confirmed: true, category: "Drinks", title: "Love Thy Neighbor", address: "55 Christopher St, New York, NY 10014", lat: 40.7336, lng: -74.0021, transit: "West Village — about 30 min walk or a short taxi from schmuck.", notes: "Reserve the Brooklyn cocktail destination rather than attempting a Saturday-night bar crawl. Reservations recommended per supplied itinerary. · Reservation: Booked", votes: 5, comments: [] },
+        { id: "sat-4", day: "12/12/2026", time: "9:00 PM", mins: 1260, confirmed: true, category: "Dining", title: "NR", address: "339 E 75th St, Upper East Side, NY 10021", lat: 40.7703, lng: -73.9562, transit: "Q train to 72nd St or 6 train to 77th St", notes: "French-American restaurant. Supplied itinerary says reservations open up to 30 days ahead; not reverified. · Reservation: Booked", votes: 6, comments: [] },
+        { id: "sat-5", day: "12/12/2026", time: "11:55 PM", mins: 1435, confirmed: true, category: "Nightlife", title: "Comedy Show @ Comedy Cellar network", address: "130 W 3rd St, Greenwich Village, NY 10012", lat: 40.7307, lng: -74.0009, transit: "F/M train to W 4th St — arrive early for seating", notes: "Fri or Sat will have best quality comics. Line ups announced 7 days ahead. · Reservation: Needed", votes: 7, comments: [] },
 
         // SUN 12/13
-        { id: "sun-1", day: "12/13/2026", time: "12:00 PM", mins: 720, confirmed: true, category: "Dining", title: "Kopitiam", address: "151 E Broadway, LES, New York, NY 10002", lat: 40.7138, lng: -73.9907, transit: "8 min walk south from Moxy LES", notes: "Confirmed 12:00 PM Nyonya Malaysian brunch — kaya toast & nasi lemak.", votes: 5, comments: [] },
-        { id: "sun-2", day: "12/13/2026", time: "4:00 PM", mins: 960, confirmed: true, category: "Drinks", title: "Overstory", address: "70 Pine St, 64th Floor, FiDi, NY 10005", lat: 40.7066, lng: -74.0077, transit: "18 min walk or 10 min J/Z train from Bowery to Broad St", notes: "Confirmed 4:00 PM 64th-floor wraparound terrace sunset cocktails.", votes: 7, comments: [] },
-        { id: "sun-3", day: "12/13/2026", time: "6:30 PM", mins: 1110, confirmed: true, category: "Show", title: "Oh, Mary! on Broadway", address: "149 W 45th St (Lyceum Theatre), NY 10036", lat: 40.7579, lng: -73.9849, transit: "22 min 2/3 or R/W train from Wall St/Cortlandt to Times Sq–42nd St", notes: "Confirmed 6:30 PM curtain at Lyceum Theatre!", votes: 7, comments: [] },
-        { id: "sun-4", day: "12/13/2026", time: "9:30 PM", mins: 1290, confirmed: true, category: "Dining", title: "COTE Korean Steakhouse", address: "16 W 22nd St, Flatiron, NY 10010", lat: 40.7412, lng: -73.9914, transit: "12 min R/W train downtown from 49th St to 23rd St", notes: "Confirmed 9:30 PM Butcher's Feast celebration dinner!", votes: 8, comments: [] },
+        { id: "sun-1", day: "12/13/2026", time: "12:00 PM", mins: 720, confirmed: true, category: "Dining", title: "Kopitiam", address: "151 E Broadway, LES, New York, NY 10002", lat: 40.7138, lng: -73.9907, transit: "8 min walk south from Moxy LES", notes: "Amy's Malaysian brunch pick. · Reservation: Walk-ins Only", votes: 5, comments: [] },
+        { id: "sun-free", day: "12/13/2026", time: "Afternoon", mins: 780, confirmed: false, category: "Activity", title: "Unscheduled time / local browsing / rest", address: "Lower East Side, New York, NY 10002", lat: 40.7200, lng: -73.9915, transit: "", notes: "Browse locally, rest, or linger over lunch according to appetite. Skip original Union Square market visit because Friday already includes a substantial market outing.", votes: 0, comments: [] },
+        { id: "sun-cpshops", day: "12/13/2026", time: "Afternoon", mins: 810, confirmed: false, category: "Shopping", title: "Central Park Christmas Shops @ Columbus Circle", address: "Columbus Circle, New York, NY 10019", lat: 40.7680, lng: -73.9819, transit: "A/B/C/D/1 to 59 St–Columbus Circle", notes: "Outdoor Christmas market.", votes: 0, comments: [] },
+        { id: "sbx-6", day: "12/13/2026", time: "Afternoon", mins: 840, confirmed: false, category: "Activity", title: "Wollman Rink @ Central Park", address: "830 5th Ave, Central Park, NY 10065", lat: 40.7678, lng: -73.9744, transit: "~15 min walk through Central Park from Columbus Circle", notes: "Tickets: https://tickets.wollmanrinknyc.com/4007/4058 · Reservation: Recommended", votes: 5, comments: [] },
+        { id: "sun-fidi", day: "12/13/2026", time: "Afternoon", mins: 900, confirmed: false, category: "Activity", title: "Financial District architecture stroll", address: "Wall St & Broad St, New York, NY 10005", lat: 40.7067, lng: -74.0105, transit: "Ends a few minutes from Overstory (70 Pine St)", notes: "Short, compact architecture stroll rather than a bridge walk or another major attraction. Head downtown before dinner; taxi available if weather is unpleasant.", votes: 0, comments: [] },
+        { id: "sun-2", day: "12/13/2026", time: "4:00 PM", mins: 960, confirmed: true, category: "Drinks", title: "Overstory", address: "70 Pine St, 64th Floor, FiDi, NY 10005", lat: 40.7066, lng: -74.0077, transit: "Short walk from Wall St", notes: "Destination-cocktail finale. Supplied itinerary describes landmarked 1932 Art Deco building at 70 Pine Street. Outdoor views are a bonus, not a cold-weather requirement. · Reservation: Booked", votes: 7, comments: [] },
+        { id: "sun-3", day: "12/13/2026", time: "6:30 PM", mins: 1110, confirmed: true, category: "Show", title: "Oh, Mary!", address: "Lyceum Theatre, 149 W 45th St, New York, NY 10036", lat: 40.7579, lng: -73.9849, transit: "2/3 or R/W train from Wall St/Cortlandt to Times Sq–42nd St", notes: "Immovable. Front row mezzanine seats. Bowen Yang starring. · Reservation: Booked", votes: 7, comments: [] },
+        { id: "sun-4", day: "12/13/2026", time: "9:30 PM", mins: 1290, confirmed: true, category: "Dining", title: "COTE", address: "16 W 22nd St, New York, NY 10010", lat: 40.7412, lng: -73.9914, transit: "R/W train downtown from 49th St to 23rd St", notes: "Korean steakhouse. · Reservation: Booked", votes: 8, comments: [] },
 
         // MON 12/14
-        { id: "mon-1", day: "12/14/2026", time: "9:30 AM", mins: 570, confirmed: false, category: "Dining", title: "Morning Coffee & Pastry Walk", address: "Lower East Side / Nolita, NY 10002", lat: 40.7214, lng: -73.9948, transit: "4 min walk from Moxy LES", notes: "La Cabra or Supermoon Bakehouse before checkout.", votes: 4, comments: [] },
-        { id: "mon-2", day: "12/14/2026", time: "11:30 AM", mins: 690, confirmed: true, category: "Hotel", title: "Moxy LES Checkout & Airport Transfer", address: "145 Bowery, New York, NY 10002", lat: 40.7195, lng: -73.9939, transit: "Taxi/Uber to JFK/LGA/EWR", notes: "12:00 PM hotel checkout.", votes: 3, comments: [] },
+        { id: "mon-1", day: "12/14/2026", time: "Morning", mins: 570, confirmed: false, category: "Dining", title: "Breakfast near the hotel", address: "Lower East Side / Nolita, NY 10002", lat: 40.7214, lng: -73.9948, transit: "4 min walk from Moxy LES", notes: "Easy breakfast near hotel. A quick bagel-shop stop may be shorter, provided the gluten-free traveler has a suitable option.", votes: 4, comments: [] },
+        { id: "mon-2", day: "12/14/2026", time: "2:00 PM", mins: 840, confirmed: true, category: "Hotel", title: "Pack, collect luggage, and travel to JFK", address: "145 Bowery, New York, NY 10002", lat: 40.7195, lng: -73.9939, transit: "Taxi/Uber to JFK", notes: "Pack, check out, collect luggage, and travel to JFK. Exact flight time and domestic/international status are needed before setting airport departure time. · Reservation: Booked", votes: 3, comments: [] },
 
-        // IDEA SANDBOX (10 UNCONFIRMED ITEMS)
+        // IDEA SANDBOX — undated rows from the sheet, plus earlier page-only ideas
+        { id: "sbx-rockskate", day: "SANDBOX", time: "Idea", mins: 900, confirmed: false, category: "Activity", title: "Rockefeller Center skating", address: "Rockefeller Plaza, New York, NY 10111", lat: 40.7587, lng: -73.9787, transit: "B/D/F/M to 47–50 Sts–Rockefeller Ctr", notes: "Optional replacement for the Fifth Ave windows. Too $$$ (~$90 pp). · Reservation: Not booked", votes: 0, comments: [] },
+        { id: "sbx-7", day: "SANDBOX", time: "Idea", mins: 900, confirmed: false, category: "Drinks", title: "Please Don't Tell (PDT)", address: "113 St Marks Pl, East Village, NY 10009", lat: 40.7272, lng: -73.9838, transit: "4 min walk from East Village stops", notes: "Book 7 days out; consider for Sat/Sun late night. Good to pair w/ schmuck. · Reservation: Needed", votes: 6, comments: [] },
         { id: "sbx-1", day: "SANDBOX", time: "Idea", mins: 900, confirmed: false, category: "Dining", title: "Nubiani", address: "5 W 32nd St, Koreatown, NY 10001", lat: 40.7475, lng: -73.9862, transit: "B/D/F/M to 34th St–Herald Sq", notes: "Backup Korean BBQ option in K-Town.", votes: 4, comments: [] },
         { id: "sbx-2", day: "SANDBOX", time: "Idea", mins: 900, confirmed: false, category: "Drinks", title: "Clover Club", address: "210 Smith St, Cobble Hill, Brooklyn, NY 11201", lat: 40.6845, lng: -73.9926, transit: "F/G train to Bergen St", notes: "Classic Brooklyn cocktail parlor + holiday decor.", votes: 5, comments: [] },
         { id: "sbx-3", day: "SANDBOX", time: "Idea", mins: 900, confirmed: false, category: "Dining", title: "French Louie", address: "320 Atlantic Ave, Boerum Hill, Brooklyn, NY 11201", lat: 40.6881, lng: -73.9873, transit: "2/3/4/5/B/D/N/Q/R to Atlantic Ave", notes: "French-American bistro near Atlantic Ave shops.", votes: 4, comments: [] },
-        { id: "sbx-4", day: "SANDBOX", time: "Idea", mins: 900, confirmed: false, category: "Shopping", title: "The Primary Essentials", address: "372 Atlantic Ave, Brooklyn, NY 11217", lat: 40.6874, lng: -73.9854, transit: "2 min walk from French Louie", notes: "Curated home goods & holiday gift shop.", votes: 4, comments: [] },
         { id: "sbx-5", day: "SANDBOX", time: "Idea", mins: 900, confirmed: false, category: "Dining", title: "The Fulton by Jean-Georges", address: "89 South St, Pier 17, Seaport, NY 10038", lat: 40.7058, lng: -74.0018, transit: "15 min walk south to Pier 17", notes: "Waterfront seafood + Brooklyn Bridge views.", votes: 3, comments: [] },
-        { id: "sbx-6", day: "SANDBOX", time: "Idea", mins: 900, confirmed: false, category: "Activity", title: "Wollman Rink Ice Skating", address: "830 5th Ave, Central Park, NY 10065", lat: 40.7678, lng: -73.9744, transit: "N/R/W to 5th Ave–59th St", notes: "Classic NYC Christmas skating.", votes: 5, comments: [] },
-        { id: "sbx-7", day: "SANDBOX", time: "Idea", mins: 900, confirmed: false, category: "Drinks", title: "Please Don't Tell (PDT)", address: "113 St Marks Pl, East Village, NY 10009", lat: 40.7272, lng: -73.9838, transit: "4 min walk from East Village stops", notes: "Phone-booth speakeasy via Crif Dogs.", votes: 6, comments: [] },
         { id: "sbx-8", day: "SANDBOX", time: "Idea", mins: 900, confirmed: false, category: "Drinks", title: "Double Chicken Please", address: "115 Allen St, LES, NY 10002", lat: 40.7192, lng: -73.9903, transit: "2 min walk from Moxy LES", notes: "2 min walk from Moxy LES — Coop back room.", votes: 7, comments: [] },
         { id: "sbx-9", day: "SANDBOX", time: "Idea", mins: 900, confirmed: false, category: "Dining", title: "Supermoon Bakehouse", address: "120 Rivington St, LES, NY 10002", lat: 40.7203, lng: -73.9872, transit: "5 min walk from Moxy LES", notes: "Cruffins & holiday pastries near hotel.", votes: 5, comments: [] },
         { id: "sbx-10", day: "SANDBOX", time: "Idea", mins: 900, confirmed: false, category: "Drinks", title: "Rolf's German Restaurant", address: "281 3rd Ave, Gramercy, NY 10010", lat: 40.7381, lng: -73.9837, transit: "6 train to 23rd St", notes: "Over-the-top ceiling Christmas ornaments (bar walk-in).", votes: 4, comments: [] }
@@ -1439,8 +1451,43 @@
         } catch (err) {
           /* Ignore storage errors in sandboxed iframes */
         }
-        var fresh = cloneBaseline();
+        var fresh = migrateLegacyItems(cloneBaseline());
         saveItems(fresh);
+        return fresh;
+      }
+
+      /* Carry each device's own comments, votes and custom stops over from the
+         previous saved copy onto the freshly synced baseline. Stops dropped from
+         the itinerary that people commented on move to the Idea Sandbox. */
+      function migrateLegacyItems(fresh) {
+        var old;
+        try {
+          old = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || "null");
+        } catch (err) {
+          return fresh;
+        }
+        if (!Array.isArray(old)) return fresh;
+
+        var byId = {};
+        fresh.forEach(function (item) { byId[item.id] = item; });
+
+        old.forEach(function (prev) {
+          if (!prev || !prev.id) return;
+          var comments = Array.isArray(prev.comments) ? prev.comments : [];
+          var match = byId[prev.id];
+          if (match) {
+            match.comments = comments;
+            if (typeof prev.votes === "number") match.votes = prev.votes;
+          } else if (String(prev.id).indexOf("custom-") === 0) {
+            fresh.push(prev);
+          } else if (comments.length > 0) {
+            prev.day = "SANDBOX";
+            prev.time = "Idea";
+            prev.mins = 900;
+            prev.confirmed = false;
+            fresh.push(prev);
+          }
+        });
         return fresh;
       }
 

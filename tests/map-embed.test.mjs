@@ -123,7 +123,7 @@ function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https
   const nav = {};
   if (geolocation) nav.geolocation = geolocation;
   if (permissionState) nav.permissions = { query: () => Promise.resolve({ state: permissionState }) };
-  const store = new Map(items ? [["cult_leaders_nyc_2026_v6", JSON.stringify(items)]] : []);
+  const store = new Map(items ? [["cult_leaders_nyc_2026_v7", JSON.stringify(items)]] : []);
   vm.runInContext(SCRIPT, vm.createContext({
     window: win,
     document: {
@@ -171,13 +171,13 @@ test("Day Map, All Map, and Sandbox Map mount keyless Leaflet maps and clean up 
 
   app.click("switch-tab", { "data-tab": "allmap" });
   assert.equal(dayMap.removed, true);
-  assert.equal(app.maps[1].markers.length, 19);
+  assert.equal(app.maps[1].markers.length, 26);
   assert.equal(app.maps[1].polylines.length, 5);
 
   app.click("open-sandbox");
   app.click("toggle-sandbox-map");
   const sbxMap = app.maps[2];
-  assert.equal(sbxMap.markers.length, 11);
+  assert.equal(sbxMap.markers.length, 10);
   app.click("close-modal");
   assert.equal(sbxMap.removed, true);
 });
@@ -286,9 +286,12 @@ test("Google Maps links use clean venue/address queries, exact coordinates for v
   // Street-addressed stop strips "(Cabinet)" parenthetical
   const miracle = m.markers.find((mk) => mk.popupHtml.includes("Miracle on 9th Street"));
   assert.match(miracle.popupHtml, /query=Miracle%20on%209th%20Street%2C%20649%20E%209th%20St%2C%20New%20York%2C%20NY%2010009/);
-  // Vague neighborhood stop ("Flatiron / NoMad") uses exact coordinates instead of broken search text
-  const indienne = m.markers.find((mk) => mk.popupHtml.includes("Indienne NYC"));
-  assert.match(indienne.popupHtml, /query=40\.742900%2C-73\.988500/);
+  // Stop without a street number ("Fifth Ave & W 49th St") uses exact coordinates instead of broken search text
+  const windows = m.markers.find((mk) => mk.popupHtml.includes("Fifth Avenue windows"));
+  assert.match(windows.popupHtml, /query=40\.758500%2C-73\.978600/);
+  // Street-addressed stop searches by venue + address
+  const indienne = m.markers.find((mk) => mk.popupHtml.includes("Indienne"));
+  assert.match(indienne.popupHtml, /query=Indienne%2C%20515%20W%2038th%20St%2C%20New%20York%2C%20NY%2010018/);
   // Multi-stop Day Map route encodes waypoints with %7C and uses walking mode (not broken transit+waypoints)
   const dayHtml = app.byId.get("view-daymap").innerHTML;
   assert.match(dayHtml, /google\.com\/maps\/dir\/\?api=1&amp;origin=.*&amp;waypoints=.*%7C.*&amp;travelmode=walking/);
