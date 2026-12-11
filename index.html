@@ -766,8 +766,8 @@
     // =========================================================================
     // 1. COMPLETE BASELINE ITINERARY & IDEA SANDBOX (RENDERS IMMEDIATELY)
     // =========================================================================
-    const SCHEMA_VERSION = "v4_instant_holiday_dec2026";
-    const LOCAL_CACHE_KEY = "cult_leaders_nyc_2026_cache_v4";
+    const SCHEMA_VERSION = "v5_self_healing_holiday_dec2026";
+    const LOCAL_CACHE_KEY = "cult_leaders_nyc_2026_cache_v5";
 
     const HOME_BASE = {
       name: "Moxy NYC Lower East Side (Home Base)",
@@ -1391,11 +1391,14 @@
       } catch (e) {
         console.warn("Local cache read skipped:", e);
       }
-      return INITIAL_ACTIVITIES.map(item => ({
+      const seeded = INITIAL_ACTIVITIES.map(item => ({
         ...item,
+        schemaVersion: SCHEMA_VERSION,
         upvotes: Array.isArray(item.upvotes) ? [...item.upvotes] : [],
         comments: Array.isArray(item.comments) ? [...item.comments] : []
       }));
+      saveLocalCache(seeded);
+      return seeded;
     }
 
     function saveLocalCache(activities) {
@@ -1453,812 +1456,228 @@
     const userDisplayNames = {};
 
     // =========================================================================
-    // 3. GENTLE FESTIVE SNOWFALL EFFECT
+    // 7. CORE FILTERING, SUMMARY COUNTERS & SCHEDULE VIEW RENDERER
     // =========================================================================
-    let snowAnimFrame = null;
-    function initSnowfall() {
-      const canvas = document.getElementById("snow-canvas");
-      if (!canvas) return;
-      const ctx = canvas.getContext("2d");
-      let width = canvas.width = window.innerWidth;
-      let height = canvas.height = window.innerHeight;
-
-      const count = width < 640 ? 28 : 48;
-      const flakes = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        r: Math.random() * 2.4 + 1.1,
-        d: Math.random() * 0.6 + 0.35,
-        sway: Math.random() * Math.PI * 2
-      }));
-
-      window.addEventListener("resize", () => {
-        width = canvas.width = window.innerWidth;
-        height = canvas.height = window.innerHeight;
+    function getFilteredActivities(includeSandbox = false) {
+      if (!Array.isArray(state.activities) || state.activities.length === 0) {
+        state.activities = getInitialBootActivities();
+      }
+      const catFilter = document.getElementById("global-category-filter")?.value || "ALL";
+      return state.activities.filter(item => {
+        if (!includeSandbox && item.scheduledDay === "(unscheduled)") return false;
+        if (state.confirmedFilter === "CONFIRMED" && !item.isConfirmed) return false;
+        if (catFilter !== "ALL" && item.category !== catFilter) return false;
+        return true;
       });
+    }
 
-      function draw() {
-        ctx.clearRect(0, 0, width, height);
-        if (!state.snowEnabled) return;
-
-        ctx.fillStyle = "rgba(255, 253, 249, 0.78)";
-        ctx.beginPath();
-        for (const f of flakes) {
-          ctx.moveTo(f.x, f.y);
-          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2, true);
-        }
-        ctx.fill();
-
-        for (const f of flakes) {
-          f.sway += 0.015;
-          f.y += f.d;
-          f.x += Math.sin(f.sway) * 0.35;
-          if (f.y > height) {
-            f.y = -5;
-            f.x = Math.random() * width;
-          }
-          if (f.x > width) f.x = 0;
-          if (f.x < 0) f.x = width;
-        }
-        snowAnimFrame = requestAnimationFrame(draw);
+    function updateSummaryCounters() {
+      if (!Array.isArray(state.activities) || state.activities.length === 0) {
+        state.activities = getInitialBootActivities();
       }
-      draw();
+      const scheduled = state.activities.filter(a => a.scheduledDay !== "(unscheduled)");
+      const sandbox = state.activities.filter(a => a.scheduledDay === "(unscheduled)");
+      const confirmedCount = scheduled.filter(a => a.isConfirmed).length;
+      const flexCount = scheduled.filter(a => !a.isConfirmed).length;
+
+      const sumCountsEl = document.getElementById("summary-counts");
+      if (sumCountsEl) sumCountsEl.textContent = `${confirmedCount} Confirmed • ${flexCount} Flex`;
+
+      const sumSandboxEl = document.getElementById("summary-sandbox-count");
+      if (sumSandboxEl) sumSandboxEl.textContent = `${sandbox.length} ${sandbox.length === 1 ? 'Idea' : 'Ideas'}`;
+
+      const headerBadgeEl = document.getElementById("header-sandbox-badge");
+      if (headerBadgeEl) headerBadgeEl.textContent = String(sandbox.length);
     }
 
-    window.toggleSnowfall = function() {
-      state.snowEnabled = !state.snowEnabled;
-      const canvas = document.getElementById("snow-canvas");
-      const mLabel = document.getElementById("snow-label-mobile");
-      const dLabel = document.getElementById("snow-label-desktop");
-      if (state.snowEnabled) {
-        canvas.classList.remove("hidden");
-        if (mLabel) mLabel.textContent = "On";
-        if (dLabel) dLabel.textContent = "Snow: On";
-        initSnowfall();
-      } else {
-        canvas.classList.add("hidden");
-        if (snowAnimFrame) cancelAnimationFrame(snowAnimFrame);
-        if (mLabel) mLabel.textContent = "Off";
-        if (dLabel) dLabel.textContent = "Snow: Off";
-      }
-    };
-
-    // =========================================================================
-    // 4. NON-BLOCKING FIREBASE REAL-TIME COLLABORATION
-    // =========================================================================
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'cult-leaders-nyc-2026';
-    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
-
-    let db = null;
-    let auth = null;
-
-    function setSyncStatusPill(mode) {
-      const pill = document.getElementById("live-sync-status");
-      if (!pill) return;
-      if (mode === "live") {
-        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Live Synced`;
-      } else if (mode === "connecting") {
-        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span> Connecting...`;
-      } else {
-        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-300"></span> Local Mode`;
-      }
-    }
-
-    async function initFirebaseBackground() {
-      if (!firebaseConfig) {
-        setSyncStatusPill("local");
-        return;
-      }
-
-      setSyncStatusPill("connecting");
-
-      try {
-        const app = initializeApp(firebaseConfig);
-        db = getFirestore(app);
-        auth = getAuth(app);
-
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-
-        state.currentUser = auth.currentUser;
-        if (!state.currentUser) {
-          setSyncStatusPill("local");
-          return;
-        }
-
-        assignDefaultNickname();
-        await loadUserProfile();
-        await ensureInitialActivitiesSeeded();
-        subscribeToActivities();
-        subscribeToProfiles();
-
-        setSyncStatusPill("live");
-      } catch (err) {
-        console.warn("Firebase running in Local Mode fallback:", err);
-        setSyncStatusPill("local");
-      }
-    }
-
-    function assignDefaultNickname() {
-      try {
-        const savedName = localStorage.getItem("cult_leaders_nyc_username");
-        if (savedName && savedName.trim()) {
-          state.userName = savedName.trim();
-          updateUserBadgeUI();
-          return;
-        }
-      } catch (e) {}
-      const uid = state.currentUser?.uid || "guest";
-      state.userName = `Elf #${uid.slice(0, 4).toUpperCase()}`;
-      updateUserBadgeUI();
-    }
-
-    function updateUserBadgeUI() {
-      const el = document.getElementById("current-user-display");
-      if (el) el.textContent = state.userName;
-    }
-
-    function getPublicCollection(name) {
-      return collection(db, 'artifacts', appId, 'public', 'data', name);
-    }
-
-    function getPublicDoc(name, id) {
-      return doc(db, 'artifacts', appId, 'public', 'data', name, id);
-    }
-
-    async function loadUserProfile() {
-      if (!state.currentUser || !db) return;
-      try {
-        const snap = await getDocs(getPublicCollection('profiles'));
-        snap.forEach(d => {
-          const data = d.data();
-          if (data.name) {
-            userDisplayNames[d.id] = data.name;
-            if (d.id === state.currentUser.uid) {
-              state.userName = data.name;
-              updateUserBadgeUI();
-            }
-          }
-        });
-      } catch (e) {
-        console.warn("Profile load warning:", e);
-      }
-    }
-
-    function subscribeToProfiles() {
-      if (!state.currentUser || !db) return;
-      try {
-        onSnapshot(
-          getPublicCollection('profiles'),
-          (snap) => {
-            snap.forEach(d => {
-              const data = d.data();
-              if (data.name) {
-                userDisplayNames[d.id] = data.name;
-                if (d.id === state.currentUser.uid) {
-                  state.userName = data.name;
-                  updateUserBadgeUI();
-                }
-              }
-            });
-          },
-          (err) => console.warn("Profiles listener warning:", err)
-        );
-      } catch (e) {
-        console.warn("subscribeToProfiles skipped:", e);
-      }
-    }
-
-    async function ensureInitialActivitiesSeeded() {
-      if (!state.currentUser || !db) return;
-      try {
-        const metaRef = getPublicDoc('meta', 'itinerary_version');
-        const snap = await getDocs(getPublicCollection('activities'));
-
-        let hasCurrentVersion = false;
-        snap.forEach(d => {
-          if (d.data().schemaVersion === SCHEMA_VERSION) hasCurrentVersion = true;
-        });
-
-        if (snap.empty || !hasCurrentVersion) {
-          for (const oldDoc of snap.docs) {
-            await deleteDoc(getPublicDoc('activities', oldDoc.id));
-          }
-          for (const item of INITIAL_ACTIVITIES) {
-            await setDoc(getPublicDoc('activities', item.id), {
-              ...item,
-              schemaVersion: SCHEMA_VERSION,
-              upvotes: [],
-              comments: [],
-              updatedAt: Date.now()
-            });
-          }
-          await setDoc(metaRef, { version: SCHEMA_VERSION, updatedAt: Date.now() });
-        }
-      } catch (e) {
-        console.warn("Firestore seed check warning:", e);
-      }
-    }
-
-    function subscribeToActivities() {
-      if (!state.currentUser || !db) return;
-      try {
-        onSnapshot(
-          getPublicCollection('activities'),
-          (snap) => {
-            const list = [];
-            snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-            // Never overwrite populated local state with an empty Firestore snapshot
-            if (list.length > 0) {
-              state.activities = list;
-              saveLocalCache(list);
-              setSyncStatusPill("live");
-              renderCurrentView();
-              if (state.openModalActivityId) {
-                const current = state.activities.find(a => a.id === state.openModalActivityId);
-                if (current) renderDetailModalContent(current);
-              }
-            }
-          },
-          (err) => {
-            console.warn("Activities snapshot warning:", err);
-            setSyncStatusPill("local");
-          }
-        );
-      } catch (e) {
-        console.warn("subscribeToActivities warning:", e);
-        setSyncStatusPill("local");
-      }
-    }
-
-    // =========================================================================
-    // 5. COLLABORATIVE MUTATIONS (OPTIMISTIC LOCAL + FIRESTORE SYNC)
-    // =========================================================================
-    window.toggleConfirmedFlag = async function(activityId, event) {
+    window.shiftActivityDay = async function(activityId, newDay, event) {
       if (event) event.stopPropagation();
       const item = state.activities.find(a => a.id === activityId);
-      if (!item) return;
-
-      const nextVal = !item.isConfirmed;
-      item.isConfirmed = nextVal;
-      item.lastEditedBy = state.userName;
-      item.updatedAt = Date.now();
-      saveLocalCache(state.activities);
-      renderCurrentView();
-      showToast(`${item.activity}: marked ${nextVal ? 'Confirmed ✅' : 'Flexible'}`);
-
-      if (db && state.currentUser) {
-        try {
-          await updateDoc(getPublicDoc('activities', activityId), {
-            isConfirmed: nextVal,
-            lastEditedBy: state.userName,
-            updatedAt: item.updatedAt
-          });
-        } catch (e) {
-          console.warn("Firestore update skipped:", e);
-        }
-      }
-    };
-
-    window.moveToSandbox = async function(activityId, event) {
-      if (event) event.stopPropagation();
-      const item = state.activities.find(a => a.id === activityId);
-      if (!item) return;
+      if (!item || !newDay || item.scheduledDay === newDay) return;
 
       const updates = {
-        scheduledDay: "(unscheduled)",
-        isConfirmed: false,
-        lastEditedBy: state.userName,
-        updatedAt: Date.now()
-      };
-
-      Object.assign(item, updates);
-      saveLocalCache(state.activities);
-      renderCurrentView();
-      showToast(`Moved "${item.activity}" to Sandbox 🎁`);
-
-      if (db && state.currentUser) {
-        try {
-          await updateDoc(getPublicDoc('activities', activityId), updates);
-        } catch (e) {
-          console.warn("Firestore moveToSandbox warning:", e);
-        }
-      }
-    };
-
-    window.openPromoteModal = function(activityId, event) {
-      if (event) event.stopPropagation();
-      const item = state.activities.find(a => a.id === activityId);
-      if (!item) return;
-
-      const body = document.getElementById("promote-modal-body");
-      body.innerHTML = `
-        <div class="flex items-start justify-between gap-2 border-b border-[#E6DEC8] pb-3">
-          <div>
-            <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">🎁 Promote Sandbox Idea</span>
-            <h3 class="text-lg font-extrabold text-[#143628] mt-0.5">${escapeHtml(item.activity)}</h3>
-          </div>
-          <button onclick="closePromoteModal()" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-zinc-500 hover:text-zinc-900 rounded-xl">
-            <i data-lucide="x" class="w-5 h-5"></i>
-          </button>
-        </div>
-
-        <form onsubmit="submitPromoteIdea('${item.id}', event)" class="space-y-3.5">
-          <div>
-            <label class="block text-xs font-extrabold text-zinc-700 mb-1">Which Day?</label>
-            <select id="promote-day" class="w-full min-h-[46px] px-3.5 py-2 rounded-xl border-2 border-[#DFD5BE] bg-white text-sm font-bold text-zinc-900">
-              <option value="12/10/2026">✈️ Thu, Dec 10, 2026</option>
-              <option value="12/11/2026" selected>🎄 Fri, Dec 11, 2026</option>
-              <option value="12/12/2026">🥂 Sat, Dec 12, 2026</option>
-              <option value="12/13/2026">🎭 Sun, Dec 13, 2026</option>
-              <option value="12/14/2026">🧳 Mon, Dec 14, 2026</option>
-            </select>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-extrabold text-zinc-700 mb-1">Time / Slot</label>
-              <input type="text" id="promote-time" value="Afternoon" placeholder="e.g., 8:00 PM or Afternoon" class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm font-semibold" />
-            </div>
-            <div>
-              <label class="block text-xs font-extrabold text-zinc-700 mb-1">Schedule Status</label>
-              <select id="promote-confirmed" class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm font-bold">
-                <option value="true">✅ Confirmed</option>
-                <option value="false" selected>✨ Flexible Stop</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="flex items-center justify-end gap-2 pt-3 border-t border-[#E6DEC8]">
-            <button type="button" onclick="closePromoteModal()" class="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-zinc-600 hover:bg-zinc-100">Cancel</button>
-            <button type="submit" class="min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#143628] text-white hover:bg-emerald-900 transition">
-              Promote to Day →
-            </button>
-          </div>
-        </form>
-      `;
-      document.getElementById("promote-modal").classList.remove("hidden");
-      lucide.createIcons();
-    };
-
-    window.closePromoteModal = function() {
-      document.getElementById("promote-modal").classList.add("hidden");
-    };
-
-    window.submitPromoteIdea = async function(activityId, event) {
-      event.preventDefault();
-      const item = state.activities.find(a => a.id === activityId);
-      if (!item) return;
-
-      const chosenDay = document.getElementById("promote-day").value;
-      const chosenTime = document.getElementById("promote-time").value.trim() || "Flexible";
-      const chosenConfirmed = document.getElementById("promote-confirmed").value === "true";
-
-      const updates = {
-        scheduledDay: chosenDay,
-        confirmedTime: chosenTime,
-        timeSortMinutes: parseTimeToMinutes(chosenTime),
-        isConfirmed: chosenConfirmed,
-        lastEditedBy: state.userName,
-        updatedAt: Date.now()
-      };
-
-      closePromoteModal();
-      Object.assign(item, updates);
-      state.selectedSingleMapDay = chosenDay;
-      saveLocalCache(state.activities);
-      renderCurrentView();
-      showToast(`Promoted "${item.activity}" to ${DAY_THEMES[chosenDay]?.shortLabel}! 🎄`);
-
-      if (db && state.currentUser) {
-        try {
-          await updateDoc(getPublicDoc('activities', activityId), updates);
-        } catch (e) {
-          console.warn("Firestore promote warning:", e);
-        }
-      }
-    };
-
-    window.toggleUpvote = async function(activityId, event) {
-      if (event) event.stopPropagation();
-      const item = state.activities.find(a => a.id === activityId);
-      if (!item) return;
-
-      const uid = state.currentUser?.uid || "local";
-      const label = `${uid}::${state.userName}`;
-      const upvotes = Array.isArray(item.upvotes) ? item.upvotes : [];
-      const existing = upvotes.find(u => u.startsWith(`${uid}::`) || u === uid);
-
-      item.upvotes = existing ? upvotes.filter(u => u !== existing) : [...upvotes, label];
-      saveLocalCache(state.activities);
-      renderCurrentView();
-      if (!existing) showToast(`Hearted "${item.activity}"! ❤️`);
-
-      if (db && state.currentUser) {
-        try {
-          const ref = getPublicDoc('activities', activityId);
-          if (existing) {
-            await updateDoc(ref, { upvotes: arrayRemove(existing) });
-          } else {
-            await updateDoc(ref, { upvotes: arrayUnion(label) });
-          }
-        } catch (e) {
-          console.warn("Firestore upvote warning:", e);
-        }
-      }
-    };
-
-    window.saveActivityEdits = async function(activityId, event) {
-      event.preventDefault();
-      const item = state.activities.find(a => a.id === activityId);
-      if (!item) return;
-
-      const newTitle = document.getElementById("edit-title").value.trim() || item.activity;
-      const newCategory = document.getElementById("edit-category").value || item.category;
-      const newTime = document.getElementById("edit-time").value.trim() || item.confirmedTime;
-      const newDay = document.getElementById("edit-day").value;
-      const newAddr = document.getElementById("edit-address").value.trim() || item.address;
-
-      const coords = newAddr !== item.address ? inferNycCoords(newAddr + " " + newTitle) : { lat: item.lat, lng: item.lng };
-
-      const updates = {
-        activity: newTitle,
-        category: newCategory,
-        isConfirmed: document.getElementById("edit-confirmed").value === "true",
         scheduledDay: newDay,
-        confirmedTime: newTime,
-        timeSortMinutes: parseTimeToMinutes(newTime),
-        address: newAddr,
-        lat: coords.lat,
-        lng: coords.lng,
-        reservationStatus: document.getElementById("edit-status").value.trim() || item.reservationStatus,
-        activityNotes: document.getElementById("edit-notes").value.trim() || "(none)",
-        schedulingConstraints: document.getElementById("edit-transit").value.trim() || "(none)",
         lastEditedBy: state.userName,
         updatedAt: Date.now()
       };
-
-      if (newDay !== "(unscheduled)") {
+      if (newDay === "(unscheduled)") {
+        updates.isConfirmed = false;
+      } else {
         state.selectedSingleMapDay = newDay;
       }
 
       Object.assign(item, updates);
       saveLocalCache(state.activities);
-      renderDetailModalContent(item);
       renderCurrentView();
-      showToast("Changes saved & maps updated!");
+      const destLabel = DAY_THEMES[newDay]?.label || "Sandbox";
+      showToast(`Moved "${item.activity}" to ${destLabel} 🎄`);
 
       if (db && state.currentUser) {
         try {
           await updateDoc(getPublicDoc('activities', activityId), updates);
         } catch (e) {
-          console.warn("Firestore edit warning:", e);
+          console.warn("Firestore shift day warning:", e);
         }
       }
     };
 
-    window.addCommentToActivity = async function(activityId, event) {
-      event.preventDefault();
-      const input = document.getElementById(`comment-input-${activityId}`);
-      if (!input) return;
-      const text = input.value.trim();
-      if (!text) return;
+    function renderScheduleView() {
+      const container = document.getElementById("view-schedule");
+      if (!container) return;
 
-      const commentObj = {
-        id: crypto.randomUUID(),
-        authorName: state.userName,
-        text,
-        createdAt: Date.now()
-      };
-      input.value = "";
+      const dayOrder = ["12/10/2026", "12/11/2026", "12/12/2026", "12/13/2026", "12/14/2026"];
+      const visibleDays = state.selectedDay === "ALL" ? dayOrder : [state.selectedDay];
+      const filtered = getFilteredActivities(false);
+      const uid = state.currentUser?.uid || "local";
 
-      const item = state.activities.find(a => a.id === activityId);
-      if (item) {
-        item.comments = [...(item.comments || []), commentObj];
-        saveLocalCache(state.activities);
-        renderDetailModalContent(item);
-        renderCurrentView();
-        showToast("Note posted!");
-      }
+      container.innerHTML = visibleDays.map(dayKey => {
+        const theme = DAY_THEMES[dayKey] || DAY_THEMES["12/11/2026"];
+        const dayStops = filtered
+          .filter(a => a.scheduledDay === dayKey)
+          .sort((a, b) => (a.timeSortMinutes || 9999) - (b.timeSortMinutes || 9999));
 
-      if (db && state.currentUser) {
-        try {
-          await updateDoc(getPublicDoc('activities', activityId), {
-            comments: arrayUnion(commentObj)
-          });
-        } catch (e) {
-          console.warn("Firestore comment warning:", e);
-        }
-      }
-    };
+        const cardsHtml = dayStops.length === 0
+          ? `<div class="bg-[#FFFDF9] rounded-2xl border-2 border-dashed border-[#DFD5BE] p-6 text-center text-xs text-zinc-500">No stops match your active filters for ${theme.label}.</div>`
+          : dayStops.map(item => {
+              const catStyle = CATEGORY_STYLES[item.category] || { bg: "bg-zinc-100", text: "text-zinc-800" };
+              const upvotes = Array.isArray(item.upvotes) ? item.upvotes : [];
+              const hasUpvoted = upvotes.some(u => u.startsWith(`${uid}::`) || u === uid);
+              const comments = Array.isArray(item.comments) ? item.comments : [];
+              const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.activity + " " + item.address)}`;
 
-    window.submitNewActivity = async function(event) {
-      event.preventDefault();
-      const name = document.getElementById("new-activity-name").value.trim();
-      if (!name) return;
+              return `
+                <article onclick="openDetailModal('${item.id}')" class="cursor-pointer rounded-2xl p-4 sm:p-5 transition shadow-2xs ${
+                  item.isConfirmed
+                    ? 'bg-[#FFFDF9] border-2 border-[#143628]/25 hover:border-[#143628]'
+                    : 'bg-[#FFFDF9]/90 border-2 border-dashed border-amber-400 hover:border-amber-600'
+                }">
+                  <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div class="space-y-2 min-w-0 flex-1">
+                      <!-- Top Badges Row -->
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold ${theme.badgeBg} ${theme.badgeText}">
+                          ${escapeHtml(item.confirmedTime)}
+                        </span>
+                        <button onclick="toggleConfirmedFlag('${item.id}', event)" class="px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold transition ${
+                          item.isConfirmed
+                            ? 'bg-emerald-100 text-[#143628] border border-emerald-300 hover:bg-emerald-200'
+                            : 'bg-amber-100 text-amber-950 border border-amber-300 hover:bg-amber-200'
+                        }" title="Tap to toggle Confirmed vs Flexible">
+                          ${item.isConfirmed ? '✅ Confirmed' : '✨ Flexible'}
+                        </button>
+                        <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold ${catStyle.bg} ${catStyle.text}">
+                          ${escapeHtml(item.category)}
+                        </span>
+                        ${item.reservationStatus && item.reservationStatus !== "(none)" ? `
+                          <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${getStatusBadgeStyle(item.reservationStatus)}">
+                            ${escapeHtml(item.reservationStatus)}
+                          </span>
+                        ` : ''}
+                      </div>
 
-      const dayVal = document.getElementById("new-activity-day").value;
-      const timeStr = document.getElementById("new-activity-time").value.trim() || (dayVal === "(unscheduled)" ? "Sandbox Idea" : "Flexible");
-      const addrStr = document.getElementById("new-activity-address").value.trim() || "New York, NY";
-      const coords = inferNycCoords(addrStr + " " + name);
-      const newId = `custom-${Date.now()}`;
+                      <!-- Title & Street Address -->
+                      <div>
+                        <h3 class="text-base sm:text-lg font-extrabold text-zinc-900 leading-snug">${escapeHtml(item.activity)}</h3>
+                        <p class="text-xs text-zinc-600 mt-0.5 flex items-center gap-1">
+                          <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#B91C1C] shrink-0"></i>
+                          <span class="truncate">${escapeHtml(item.address)}</span>
+                        </p>
+                      </div>
 
-      const newDoc = {
-        id: newId,
-        sortOrder: state.activities.length + 1,
-        isConfirmed: dayVal === "(unscheduled)" ? false : document.getElementById("new-activity-confirmed").value === "true",
-        scheduledDay: dayVal,
-        confirmedTime: timeStr,
-        timeSortMinutes: parseTimeToMinutes(timeStr),
-        blockDuration: document.getElementById("new-activity-duration").value.trim() || "2 hrs",
-        activity: name,
-        category: document.getElementById("new-activity-category").value,
-        address: addrStr,
-        reservationStatus: document.getElementById("new-activity-status").value.trim() || "Not booked",
-        activityNotes: document.getElementById("new-activity-notes").value.trim() || "(none)",
-        schedulingConstraints: "(none)",
-        lat: coords.lat,
-        lng: coords.lng,
-        schemaVersion: SCHEMA_VERSION,
-        upvotes: [`${state.currentUser?.uid || "guest"}::${state.userName}`],
-        comments: [],
-        updatedAt: Date.now()
-      };
+                      <!-- Notes -->
+                      ${item.activityNotes && item.activityNotes !== "(none)" ? `
+                        <p class="text-xs sm:text-sm text-zinc-700 leading-relaxed">${escapeHtml(item.activityNotes)}</p>
+                      ` : ''}
 
-      closeAddActivityModal();
-      document.getElementById("add-activity-form").reset();
+                      <!-- Transit / Timing Callout -->
+                      ${item.schedulingConstraints && item.schedulingConstraints !== "(none)" ? `
+                        <div class="rounded-xl bg-[#F4EFE4] border border-[#E2D8C1] px-3 py-2 text-[11px] sm:text-xs font-medium text-zinc-800 flex items-start gap-2">
+                          <span class="shrink-0">🚇</span>
+                          <span>${escapeHtml(item.schedulingConstraints)}</span>
+                        </div>
+                      ` : ''}
+                    </div>
 
-      if (dayVal !== "(unscheduled)") {
-        state.selectedSingleMapDay = dayVal;
-      }
+                    <!-- Right / Bottom Quick Actions -->
+                    <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#EFE8D8] shrink-0">
+                      <div class="flex items-center gap-1.5">
+                        <button onclick="toggleUpvote('${item.id}', event)" class="min-w-[42px] min-h-[36px] px-2.5 rounded-xl border ${
+                          hasUpvoted
+                            ? 'bg-rose-50 border-rose-300 text-[#B91C1C]'
+                            : 'bg-[#F7F1E3] border-[#DFD5BE] text-zinc-600 hover:text-[#B91C1C]'
+                        } text-xs font-extrabold inline-flex items-center justify-center gap-1 transition">
+                          <span>${hasUpvoted ? '❤️' : '🤍'}</span>
+                          <span>${upvotes.length}</span>
+                        </button>
 
-      state.activities.push(newDoc);
-      saveLocalCache(state.activities);
-      renderCurrentView();
-      showToast(`Added "${name}"! 🎄`);
+                        <button onclick="openDetailModal('${item.id}'); event.stopPropagation();" class="min-h-[36px] px-2.5 rounded-xl bg-[#F7F1E3] hover:bg-amber-100 border border-[#DFD5BE] text-xs font-bold text-zinc-700 inline-flex items-center gap-1">
+                          <span>💬</span>
+                          <span>${comments.length}</span>
+                        </button>
+                      </div>
 
-      if (db && state.currentUser) {
-        try {
-          await setDoc(getPublicDoc('activities', newId), newDoc);
-        } catch (e) {
-          console.warn("Firestore add warning:", e);
-        }
-      }
-    };
+                      <div class="flex items-center gap-1.5">
+                        <select onclick="event.stopPropagation()" onchange="shiftActivityDay('${item.id}', this.value, event)" aria-label="Move stop to another day" class="min-h-[36px] px-2 py-1 rounded-xl border border-[#DFD5BE] bg-[#F7F1E3] text-[11px] font-extrabold text-zinc-800">
+                          <option value="12/10/2026" ${item.scheduledDay === '12/10/2026' ? 'selected' : ''}>Thu 12/10</option>
+                          <option value="12/11/2026" ${item.scheduledDay === '12/11/2026' ? 'selected' : ''}>Fri 12/11</option>
+                          <option value="12/12/2026" ${item.scheduledDay === '12/12/2026' ? 'selected' : ''}>Sat 12/12</option>
+                          <option value="12/13/2026" ${item.scheduledDay === '12/13/2026' ? 'selected' : ''}>Sun 12/13</option>
+                          <option value="12/14/2026" ${item.scheduledDay === '12/14/2026' ? 'selected' : ''}>Mon 12/14</option>
+                          <option value="(unscheduled)">🎁 Sandbox</option>
+                        </select>
 
-    window.deleteCustomActivity = async function(activityId) {
-      state.activities = state.activities.filter(a => a.id !== activityId);
-      saveLocalCache(state.activities);
-      closeDetailModal();
-      renderCurrentView();
-      showToast("Removed stop.");
+                        <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#143628] hover:bg-emerald-900 text-amber-200 text-[11px] font-extrabold inline-flex items-center gap-1">
+                          <span>Maps ↗</span>
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              `;
+            }).join('');
 
-      if (db && state.currentUser) {
-        try {
-          await deleteDoc(getPublicDoc('activities', activityId));
-        } catch (e) {
-          console.warn("Firestore delete warning:", e);
-        }
-      }
-    };
-
-    window.confirmResetToSheet = async function() {
-      closeResetConfirmModal();
-      const fresh = INITIAL_ACTIVITIES.map(item => ({
-        ...item,
-        schemaVersion: SCHEMA_VERSION,
-        upvotes: [],
-        comments: [],
-        updatedAt: Date.now()
-      }));
-
-      state.activities = fresh;
-      saveLocalCache(fresh);
-      renderCurrentView();
-      showToast("Reset to baseline itinerary! 🎄");
-
-      if (db && state.currentUser) {
-        try {
-          const snap = await getDocs(getPublicCollection('activities'));
-          for (const d of snap.docs) {
-            await deleteDoc(getPublicDoc('activities', d.id));
-          }
-          for (const item of fresh) {
-            await setDoc(getPublicDoc('activities', item.id), item);
-          }
-        } catch (e) {
-          console.warn("Firestore reset sync warning:", e);
-        }
-      }
-    };
-
-    // =========================================================================
-    // 6. NAVIGATION, FILTERS & MODALS
-    // =========================================================================
-    window.toggleSandboxView = function() {
-      if (state.activeTab === "sandbox") {
-        switchMainTab("schedule");
-      } else {
-        switchMainTab("sandbox");
-      }
-    };
-
-    window.switchMainTab = function(tabName) {
-      state.activeTab = tabName;
-      ["schedule", "daymap", "map", "table"].forEach(t => {
-        const btn = document.getElementById(`nav-tab-${t}`);
-        if (!btn) return;
-        if (t === tabName) {
-          btn.className = "min-h-[44px] px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-sm font-extrabold transition flex items-center justify-center gap-1 sm:gap-1.5 bg-[#143628] text-[#FFFDF9] shadow-xs whitespace-nowrap";
-        } else {
-          btn.className = "min-h-[44px] px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-sm font-bold transition flex items-center justify-center gap-1 sm:gap-1.5 text-zinc-700 hover:text-zinc-950 whitespace-nowrap";
-        }
-      });
-
-      ["schedule", "daymap", "map", "sandbox", "table"].forEach(v => {
-        const view = document.getElementById(`view-${v}`);
-        if (!view) return;
-        if (v === tabName) {
-          view.classList.remove("hidden");
-        } else {
-          view.classList.add("hidden");
-        }
-      });
-
-      const headerSandboxBtn = document.getElementById("header-sandbox-btn");
-      if (headerSandboxBtn) {
-        if (tabName === "sandbox") {
-          headerSandboxBtn.className = "min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#B91C1C] text-white border-2 border-amber-300 text-xs font-extrabold shadow-sm transition shrink-0";
-        } else {
-          headerSandboxBtn.className = "min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#143628] border border-amber-200 text-xs font-extrabold shadow-2xs transition shrink-0";
-        }
-      }
-
-      const dayPillsBar = document.getElementById("day-pills-bar");
-      const filterBar = document.getElementById("schedule-filter-controls");
-
-      if (tabName === "schedule" || tabName === "map") {
-        dayPillsBar.classList.remove("hidden");
-      } else {
-        dayPillsBar.classList.add("hidden");
-      }
-
-      if (tabName === "sandbox") {
-        filterBar.classList.add("hidden");
-      } else {
-        filterBar.classList.remove("hidden");
-      }
-
-      renderCurrentView();
-
-      if (tabName === "daymap") {
-        requestAnimationFrame(() => initOrUpdateDayMap());
-      } else if (tabName === "map") {
-        requestAnimationFrame(() => initOrUpdateMap());
-      } else if (tabName === "sandbox" && state.sandboxMapOpen) {
-        requestAnimationFrame(() => initOrUpdateSandboxMap());
-      }
-    };
-
-    window.openDayMapFor = function(dayKey, event) {
-      if (event) event.stopPropagation();
-      state.selectedSingleMapDay = dayKey;
-      switchMainTab("daymap");
-    };
-
-    window.selectSingleMapDay = function(dayKey) {
-      state.selectedSingleMapDay = dayKey;
-      updateSingleMapDayPills();
-      initOrUpdateDayMap();
-    };
-
-    function updateSingleMapDayPills() {
-      document.querySelectorAll(".single-day-pill").forEach(btn => {
-        const d = btn.getAttribute("data-mapday");
-        const theme = DAY_THEMES[d] || DAY_THEMES["12/11/2026"];
-        if (d === state.selectedSingleMapDay) {
-          btn.className = `single-day-pill min-h-[44px] px-4 py-2 rounded-xl text-xs font-extrabold ${theme.badgeBg} ${theme.badgeText} shadow-xs transition whitespace-nowrap shrink-0 ring-2 ring-offset-1 ring-amber-400`;
-        } else {
-          btn.className = "single-day-pill min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold bg-[#F4EFE4] border border-[#DFD5BE] text-zinc-800 hover:border-[#143628] transition whitespace-nowrap shrink-0";
-        }
-      });
+        return `
+          <section class="space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#FFFDF9] rounded-2xl border-2 ${theme.border} px-4 py-3 shadow-2xs">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl ${theme.badgeBg} ${theme.badgeText} flex items-center justify-center text-lg shrink-0 shadow-2xs">
+                  ${theme.emoji}
+                </div>
+                <div>
+                  <h2 class="font-serif text-base sm:text-lg font-extrabold text-zinc-900">${theme.title}</h2>
+                  <p class="text-xs text-zinc-600">${theme.subtitle}</p>
+                </div>
+              </div>
+              <button onclick="openDayMapFor('${dayKey}', event)" class="self-start sm:self-center min-h-[38px] px-3 py-1.5 rounded-xl bg-[#F4EFE4] hover:bg-amber-100 border border-[#DFD5BE] text-xs font-extrabold text-[#143628] inline-flex items-center gap-1.5 transition shrink-0">
+                <span>🗺️</span>
+                <span>View ${theme.label} Route</span>
+              </button>
+            </div>
+            <div class="space-y-3">
+              ${cardsHtml}
+            </div>
+          </section>
+        `;
+      }).join('');
     }
 
-    window.selectDayFilter = function(dayStr) {
-      state.selectedDay = dayStr;
-      document.querySelectorAll(".day-pill").forEach(btn => {
-        const d = btn.getAttribute("data-day");
-        if (d === dayStr) {
-          btn.className = "day-pill min-h-[42px] px-4 py-2 rounded-xl text-xs font-extrabold bg-[#143628] text-white shadow-xs whitespace-nowrap transition shrink-0";
-        } else {
-          btn.className = "day-pill min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#FFFDF9] border border-[#DFD5BE] text-zinc-800 hover:border-[#143628] whitespace-nowrap transition flex items-center gap-1.5 shrink-0";
-        }
-      });
-      renderCurrentView();
-      if (state.activeTab === "map") initOrUpdateMap();
-    };
-
-    window.setConfirmedFilter = function(mode) {
-      state.confirmedFilter = mode;
-      const btnAll = document.getElementById("conf-filter-all");
-      const btnOnly = document.getElementById("conf-filter-only");
-      if (mode === "ALL") {
-        btnAll.className = "min-h-[36px] px-3 py-1 rounded-lg text-xs font-extrabold bg-[#143628] text-white transition";
-        btnOnly.className = "min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold text-zinc-600 hover:text-zinc-900 transition";
-      } else {
-        btnOnly.className = "min-h-[36px] px-3 py-1 rounded-lg text-xs font-extrabold bg-[#143628] text-white transition";
-        btnAll.className = "min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold text-zinc-600 hover:text-zinc-900 transition";
+    function renderCurrentView() {
+      updateSummaryCounters();
+      if (state.activeTab === "schedule") {
+        renderScheduleView();
+      } else if (state.activeTab === "daymap") {
+        initOrUpdateDayMap();
+      } else if (state.activeTab === "map") {
+        initOrUpdateMap();
+      } else if (state.activeTab === "sandbox") {
+        renderSandboxView();
+      } else if (state.activeTab === "table") {
+        renderTableView();
       }
-      renderCurrentView();
-      if (state.activeTab === "daymap") initOrUpdateDayMap();
-      if (state.activeTab === "map") initOrUpdateMap();
-    };
-
-    window.openNicknameModal = function() {
-      document.getElementById("nickname-input").value = state.userName.startsWith("Elf #") ? "" : state.userName;
-      document.getElementById("nickname-modal").classList.remove("hidden");
-      setTimeout(() => document.getElementById("nickname-input").focus(), 50);
-    };
-    window.closeNicknameModal = function() {
-      document.getElementById("nickname-modal").classList.add("hidden");
-    };
-    window.saveNickname = async function() {
-      const val = document.getElementById("nickname-input").value.trim();
-      if (!val) return;
-      state.userName = val;
-      try {
-        localStorage.setItem("cult_leaders_nyc_username", val);
-      } catch (e) {}
-      updateUserBadgeUI();
-      closeNicknameModal();
-      showToast(`Signed in as ${val} 🎅`);
-      if (db && state.currentUser) {
-        try {
-          await setDoc(getPublicDoc('profiles', state.currentUser.uid), { name: val, updatedAt: Date.now() }, { merge: true });
-        } catch (e) {}
+      if (typeof lucide !== "undefined") {
+        lucide.createIcons();
       }
-    };
-
-    window.openResetConfirmModal = function() {
-      document.getElementById("reset-modal").classList.remove("hidden");
-    };
-    window.closeResetConfirmModal = function() {
-      document.getElementById("reset-modal").classList.add("hidden");
-    };
-
-    window.openAddActivityModal = function(defaultToSandbox = false) {
-      const daySelect = document.getElementById("new-activity-day");
-      const titleEl = document.getElementById("add-modal-title");
-      if (defaultToSandbox) {
-        daySelect.value = "(unscheduled)";
-        titleEl.textContent = "🎁 Add Idea to Holiday Sandbox";
-      } else {
-        daySelect.value = state.activeTab === "daymap" ? state.selectedSingleMapDay : (state.selectedDay !== "ALL" ? state.selectedDay : "12/11/2026");
-        titleEl.textContent = "➕ Add Stop to Itinerary";
-      }
-      document.getElementById("add-activity-modal").classList.remove("hidden");
-    };
-    window.closeAddActivityModal = function() {
-      document.getElementById("add-activity-modal").classList.add("hidden");
-    };
-
-    window.copyShareLink = function() {
-      const url = window.location.href;
-      const tempInput = document.createElement("input");
-      tempInput.value = url;
-      document.body.appendChild(tempInput);
-      tempInput.select();
-      try {
-        document.execCommand("copy");
-        showToast("Trip link copied! Drop it in the group chat 🎄");
-      } catch (e) {
-        showToast("Copy the URL from your browser bar to share.");
-      }
-      document.body.removeChild(tempInput);
-    };
+    }
 
     // =========================================================================
     // 9. BULLETPROOF LEAFLET MAPS + STYLIZED NYC VECTOR MAP FALLBACK & TOGGLE
