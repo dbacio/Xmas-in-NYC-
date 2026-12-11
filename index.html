@@ -97,18 +97,34 @@
       background: #C7B99E;
       border-radius: 9999px;
     }
+    .nyc-map-shell {
+      position: relative;
+      height: 380px;
+      min-height: 290px;
+      width: 100%;
+      overflow: hidden;
+      background: #E8F1F5;
+    }
+    @media (max-width: 768px) {
+      .nyc-map-shell {
+        height: 290px;
+        min-height: 290px;
+        max-height: 290px;
+      }
+    }
     .nyc-map-box {
-      height: 410px;
-      min-height: 270px;
+      height: 100%;
       width: 100%;
       z-index: 10;
     }
-    @media (max-width: 768px) {
-      .nyc-map-box {
-        height: 38vh;
-        min-height: 270px;
-        max-height: 340px;
-      }
+    .nyc-vector-box {
+      position: absolute;
+      inset: 0;
+      height: 100%;
+      width: 100%;
+      z-index: 15;
+      background: #E6F0F4;
+      user-select: none;
     }
     .leaflet-popup-content-wrapper {
       border-radius: 16px;
@@ -394,16 +410,23 @@
         <div class="grid grid-cols-1 lg:grid-cols-12">
           <!-- Interactive Day Map -->
           <div class="lg:col-span-7 relative bg-zinc-100 order-1 lg:order-2 p-2 sm:p-0">
-            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#F7F1E3] border-b border-[#DFD5BE] text-[11px] font-bold text-zinc-700">
-              <span class="inline-flex items-center gap-1.5">
-                <span class="w-4 h-4 rounded-full bg-[#B91C1C] text-amber-300 border border-amber-300 inline-flex items-center justify-center text-[10px]">★</span>
-                <span>Home Base: Moxy LES</span>
-              </span>
+            <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-[#F7F1E3] border-b border-[#DFD5BE] text-[11px] font-bold text-zinc-700">
+              <div class="inline-flex rounded-lg bg-[#EAE1CD] p-0.5 border border-[#D8CCB2]">
+                <button onclick="setMapRenderMode('dayMap', 'tiles')" id="mode-btn-dayMap-tiles" class="min-h-[28px] px-2.5 py-0.5 rounded-md bg-[#143628] text-amber-200 font-extrabold text-[11px] transition">
+                  🗺️ Street Tiles
+                </button>
+                <button onclick="setMapRenderMode('dayMap', 'vector')" id="mode-btn-dayMap-vector" class="min-h-[28px] px-2.5 py-0.5 rounded-md text-zinc-700 hover:text-zinc-950 font-extrabold text-[11px] transition">
+                  🎄 Stylized NYC Map
+                </button>
+              </div>
               <button onclick="toggleMobileMapPan('dayMap')" id="pan-toggle-dayMap" class="min-h-[30px] px-2.5 py-1 rounded-lg bg-white border border-[#DFD5BE] text-[#143628] font-extrabold text-[11px] shadow-2xs">
                 🔓 Map Pan: Active
               </button>
             </div>
-            <div id="nyc-day-map" class="nyc-map-box rounded-xl sm:rounded-none"></div>
+            <div class="nyc-map-shell rounded-xl sm:rounded-none">
+              <div id="nyc-day-map" class="nyc-map-box"></div>
+              <div id="nyc-day-vector" class="nyc-vector-box hidden"></div>
+            </div>
           </div>
 
           <!-- Sequential Stop Card Deck -->
@@ -439,13 +462,23 @@
             <!-- Populated dynamically -->
           </div>
           <div class="lg:col-span-7 relative bg-zinc-100 order-1 lg:order-2 p-2 sm:p-0">
-            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#F7F1E3] border-b border-[#DFD5BE] text-[11px] font-bold text-zinc-700">
-              <span>Page Scroll Safe toggle keeps vertical swipe smooth</span>
+            <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-[#F7F1E3] border-b border-[#DFD5BE] text-[11px] font-bold text-zinc-700">
+              <div class="inline-flex rounded-lg bg-[#EAE1CD] p-0.5 border border-[#D8CCB2]">
+                <button onclick="setMapRenderMode('allMap', 'tiles')" id="mode-btn-allMap-tiles" class="min-h-[28px] px-2.5 py-0.5 rounded-md bg-[#143628] text-amber-200 font-extrabold text-[11px] transition">
+                  🗺️ Street Tiles
+                </button>
+                <button onclick="setMapRenderMode('allMap', 'vector')" id="mode-btn-allMap-vector" class="min-h-[28px] px-2.5 py-0.5 rounded-md text-zinc-700 hover:text-zinc-950 font-extrabold text-[11px] transition">
+                  🎄 Stylized NYC Map
+                </button>
+              </div>
               <button onclick="toggleMobileMapPan('allMap')" id="pan-toggle-allMap" class="min-h-[30px] px-2.5 py-1 rounded-lg bg-white border border-[#DFD5BE] text-[#143628] font-extrabold text-[11px] shadow-2xs">
                 🔓 Map Pan: Active
               </button>
             </div>
-            <div id="nyc-map" class="nyc-map-box rounded-xl sm:rounded-none"></div>
+            <div class="nyc-map-shell rounded-xl sm:rounded-none">
+              <div id="nyc-map" class="nyc-map-box"></div>
+              <div id="nyc-all-vector" class="nyc-vector-box hidden"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -507,13 +540,17 @@
       <div id="sandbox-map-container" class="hidden bg-[#FFFDF9] rounded-2xl border-2 border-[#143628]/25 shadow-sm overflow-hidden">
         <div class="px-3.5 py-2 bg-[#F7F1E3] border-b border-[#DFD5BE] flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-zinc-700">
           <div class="flex flex-wrap items-center gap-3">
+            <div class="inline-flex rounded-lg bg-[#EAE1CD] p-0.5 border border-[#D8CCB2]">
+              <button onclick="setMapRenderMode('sandboxMap', 'tiles')" id="mode-btn-sandboxMap-tiles" class="min-h-[28px] px-2.5 py-0.5 rounded-md bg-[#143628] text-amber-200 font-extrabold text-[11px] transition">
+                🗺️ Street Tiles
+              </button>
+              <button onclick="setMapRenderMode('sandboxMap', 'vector')" id="mode-btn-sandboxMap-vector" class="min-h-[28px] px-2.5 py-0.5 rounded-md text-zinc-700 hover:text-zinc-950 font-extrabold text-[11px] transition">
+                🎄 Stylized NYC Map
+              </button>
+            </div>
             <span class="inline-flex items-center gap-1">
               <span class="w-4 h-4 rounded-full bg-[#B91C1C] text-amber-300 border border-amber-300 inline-flex items-center justify-center text-[10px]">★</span>
-              <span>Home Base: Moxy LES</span>
-            </span>
-            <span class="inline-flex items-center gap-1">
-              <span class="w-4 h-4 rounded-full bg-[#143628] text-amber-200 inline-flex items-center justify-center text-[9px]">🎁</span>
-              <span>Sandbox Ideas</span>
+              <span>Moxy LES</span>
             </span>
             <span id="sbx-gps-legend" class="hidden inline-flex items-center gap-1 text-sky-700">
               <span class="w-3 h-3 rounded-full bg-sky-500 border-2 border-white shadow-2xs inline-block"></span>
@@ -525,7 +562,10 @@
           </button>
         </div>
         <div class="p-2 sm:p-0 bg-zinc-100">
-          <div id="nyc-sandbox-map" class="nyc-map-box rounded-xl sm:rounded-none"></div>
+          <div class="nyc-map-shell rounded-xl sm:rounded-none">
+            <div id="nyc-sandbox-map" class="nyc-map-box"></div>
+            <div id="nyc-sandbox-vector" class="nyc-vector-box hidden"></div>
+          </div>
         </div>
       </div>
 
@@ -732,8 +772,8 @@
     const HOME_BASE = {
       name: "Moxy NYC Lower East Side (Home Base)",
       address: "145 Bowery, New York, NY 10002",
-      lat: 40.7191,
-      lng: -73.9942
+      lat: 40.7192,
+      lng: -73.9936
     };
 
     const INITIAL_ACTIVITIES = [
@@ -743,17 +783,17 @@
         sortOrder: 1,
         isConfirmed: true,
         scheduledDay: "12/10/2026",
-        confirmedTime: "10:30 PM",
-        timeSortMinutes: 22 * 60 + 30,
+        confirmedTime: "Evening",
+        timeSortMinutes: 21 * 60 + 30,
         blockDuration: "1.5 hrs",
-        activity: "Arrival & Check-in at Moxy NYC Lower East Side",
+        activity: "Arrivals & Check-in at Moxy NYC Lower East Side",
         category: "Travel/logistics",
         address: "145 Bowery, New York, NY 10002",
         reservationStatus: "Confirmed Hotel",
-        activityNotes: "JFK → hotel check-in. Four adults staying at Moxy NYC Lower East Side.",
+        activityNotes: "Check into Moxy NYC Lower East Side (145 Bowery). Drop bags and regroup in the lobby.",
         schedulingConstraints: "Transit: Yellow cab flat rate from JFK (~45–60 min) or AirTrain to Jamaica + J/Z train to Bowery.",
-        lat: 40.7191,
-        lng: -73.9942
+        lat: 40.7192,
+        lng: -73.9936
       },
       {
         id: "thu-02",
@@ -761,16 +801,16 @@
         isConfirmed: false,
         scheduledDay: "12/10/2026",
         confirmedTime: "Late Night",
-        timeSortMinutes: 23 * 60 + 45,
+        timeSortMinutes: 23 * 60 + 30,
         blockDuration: "1.5 hrs",
-        activity: "Casual Lower East Side / Chinatown Evening Bites & Holiday Stroll",
+        activity: "Casual LES Bites & Welcome Drinks",
         category: "Dinner",
-        address: "Doyers St & Bowery, New York, NY 10013",
+        address: "Lower East Side, New York, NY 10002",
         reservationStatus: "Flexible / Walk-in",
-        activityNotes: "Late dumplings on Pell/Doyers St or nightcap around Bowery & Chinatown after dropping bags.",
-        schedulingConstraints: "Transit: 6–10 min walk south down Bowery from Moxy NYC LES.",
-        lat: 40.7145,
-        lng: -73.9981
+        activityNotes: "Late-night bites & welcome drinks around Bowery / Lower East Side after settling in.",
+        schedulingConstraints: "Transit: 5–8 min walk east into the Lower East Side from Moxy NYC LES.",
+        lat: 40.7185,
+        lng: -73.9885
       },
 
       // FRIDAY, DEC 11
@@ -787,8 +827,8 @@
         address: "127 Orchard St, New York, NY 10002",
         reservationStatus: "Confirmed @ 12:00 PM",
         activityNotes: "Sit-down appetizing brunch (bagels, lox, caviar, babka French toast). Friday noon beats weekend crowds.",
-        schedulingConstraints: "Transit: 6 min walk east from Moxy LES (head down Delancey to Orchard St).",
-        lat: 40.7197,
+        schedulingConstraints: "Transit: 5 min walk from Moxy NYC Lower East Side.",
+        lat: 40.7196,
         lng: -73.9896
       },
       {
@@ -799,12 +839,12 @@
         confirmedTime: "Afternoon",
         timeSortMinutes: 14 * 60,
         blockDuration: "1.5 hrs",
-        activity: "SoHo / NoHo Holiday Stroll & Shopping",
+        activity: "Lower East Side / SoHo Stroll & Holiday Windows",
         category: "Shopping",
-        address: "Broadway & Crosby St, New York, NY 10012",
+        address: "SoHo / Nolita, New York, NY 10012",
         reservationStatus: "Flexible",
         activityNotes: "Browse boutiques along Crosby, Mercer, and Bleecker decorated for Christmas before heading to East 9th St.",
-        schedulingConstraints: "Transit: 10 min walk west from Orchard St into SoHo/NoHo.",
+        schedulingConstraints: "Transit: 10 min walk west from Orchard St into Nolita & SoHo.",
         lat: 40.7233,
         lng: -73.9985
       },
@@ -821,9 +861,9 @@
         address: "649 E 9th St, New York, NY 10009",
         reservationStatus: "Booked @ 4:00 PM",
         activityNotes: "Peak Christmas kitsch cocktail pop-up inside Cabinet with wall-to-wall tinsel, Santa mugs, and holiday cheer.",
-        schedulingConstraints: "Transit: ~15 min walk northeast from NoHo through Tompkins Square Park, or 7 min cab.",
+        schedulingConstraints: "Transit: ~18 min walk northeast through Tompkins Square Park or M14D bus.",
         lat: 40.7263,
-        lng: -73.9793
+        lng: -73.9788
       },
       {
         id: "fri-04",
@@ -835,12 +875,12 @@
         blockDuration: "2.5 hrs",
         activity: "Indienne NYC",
         category: "Dinner",
-        address: "515 W 38th St, New York, NY 10018",
+        address: "19 W 26th St, New York, NY 10010",
         reservationStatus: "Booked @ 9:30 PM",
-        activityNotes: "Celebratory ~2–2.5 hr modern Indian tasting menu dinner.",
-        schedulingConstraints: "Transit: ~25 min cab cross-town/uptown from East Village, or L train to 8th Ave + A/C/E to 34 St–Penn Station.",
-        lat: 40.7574,
-        lng: -73.9983
+        activityNotes: "Celebratory modern Indian tasting menu dinner in NoMad-Flatiron.",
+        schedulingConstraints: "Transit: ~15 min subway via N/R/W or 6 train uptown to 23rd/28th St.",
+        lat: 40.7441,
+        lng: -73.9896
       },
 
       // SATURDAY, DEC 12
@@ -849,14 +889,14 @@
         sortOrder: 7,
         isConfirmed: false,
         scheduledDay: "12/12/2026",
-        confirmedTime: "Afternoon",
-        timeSortMinutes: 13 * 60 + 30,
-        blockDuration: "2 hrs",
-        activity: "Afternoon Holiday Markets / Bryant Park or Chelsea Stroll",
+        confirmedTime: "Morning/Lunch",
+        timeSortMinutes: 12 * 60 + 30,
+        blockDuration: "2.5 hrs",
+        activity: "Daytime Exploration / Brooklyn or Midtown Flex",
         category: "Shopping",
-        address: "42nd St & 6th Ave, New York, NY 10018",
+        address: "Midtown / Bryant Park, New York, NY 10018",
         reservationStatus: "Flexible",
-        activityNotes: "Browse Bryant Park Winter Village holiday stalls or Chelsea Market & High Line before downtown drinks.",
+        activityNotes: "Open daytime window for Bryant Park Winter Village, 5th Ave windows, or a Brooklyn Heights stroll.",
         schedulingConstraints: "Transit: B/D/F/M train from Grand St (2 blocks from Moxy LES) to 42 St–Bryant Park (~14 min).",
         lat: 40.7536,
         lng: -73.9832
@@ -874,7 +914,7 @@
         address: "97 First Ave, New York, NY 10003",
         reservationStatus: "Confirmed @ 4:00 PM",
         activityNotes: "Avant-garde culinary cocktails, clarified slushies, and high-energy soundtrack in the East Village.",
-        schedulingConstraints: "Transit: F train from 42 St–Bryant Park to 2nd Ave (~14 min), then 4 min walk north.",
+        schedulingConstraints: "Transit: F train to 2nd Ave (~14 min), then 4 min walk north on First Ave.",
         lat: 40.7265,
         lng: -73.9866
       },
@@ -888,12 +928,12 @@
         blockDuration: "2 hrs",
         activity: "Love Thy Neighbor",
         category: "Cocktails",
-        address: "334 E 11th St, New York, NY 10003",
+        address: "89 First Ave, New York, NY 10003",
         reservationStatus: "BOOKED @ 5:00 PM",
-        activityNotes: "Cozy East Village cocktail hangout right around the corner from schmuck.",
-        schedulingConstraints: "Transit: Easy 6 min walk north on First Ave to E 11th St!",
-        lat: 40.7294,
-        lng: -73.9845
+        activityNotes: "Cozy East Village cocktail hangout and bites right next door to schmuck.",
+        schedulingConstraints: "Transit: 1 min walk next door on First Ave!",
+        lat: 40.7261,
+        lng: -73.9869
       },
       {
         id: "sat-04",
@@ -908,8 +948,8 @@
         address: "339 E 75th St, New York, NY 10021",
         reservationStatus: "BOOKED @ 9:00 PM",
         activityNotes: "Celebrated Upper East Side ramen, creative small plates, and craft cocktail den.",
-        schedulingConstraints: "Transit: ~20 min cab uptown via FDR Drive, or 6 train from Astor Pl to 77th St + 5 min walk.",
-        lat: 40.7704,
+        schedulingConstraints: "Transit: ~22 min via Q train from 14 St–Union Sq or 6 train uptown to 77th St.",
+        lat: 40.7703,
         lng: -73.9562
       },
       {
@@ -920,14 +960,14 @@
         confirmedTime: "11:30 PM",
         timeSortMinutes: 23 * 60 + 30,
         blockDuration: "1.5 hrs",
-        activity: "Late-Night Comedy / Village Underground",
+        activity: "Comedy Cellar at Village Underground",
         category: "Entertainment",
         address: "130 W 3rd St, New York, NY 10012",
         reservationStatus: "Confirmed Late Show",
-        activityNotes: "Classic Greenwich Village late-night stand-up show at Comedy Cellar's Village Underground.",
-        schedulingConstraints: "Transit: ~20 min cab downtown from UES, or 6 train to Bleecker St + 6 min walk west.",
+        activityNotes: "Late-night stand-up comedy show in Greenwich Village. Arrive 30 min early for back/side seating & Yondr pouch check-in.",
+        schedulingConstraints: "Transit: ~20 min via 6 to Bleecker St / A/C/E/B/D/F/M to W 4th St; arrive 30 min early for back/side seating & Yondr pouch check-in.",
         lat: 40.7307,
-        lng: -74.0005
+        lng: -74.0009
       },
 
       // SUNDAY, DEC 13
@@ -943,27 +983,27 @@
         category: "Breakfast",
         address: "151 E Broadway, New York, NY 10002",
         reservationStatus: "Confirmed @ 12:00 PM",
-        activityNotes: "Malaysian Nyonya brunch—kaya butter toast, nasi lemak, and pulled white coffee.",
-        schedulingConstraints: "Transit: Easy 9 min walk southeast from Moxy LES down Forsyth/Pike St to E Broadway.",
+        activityNotes: "Malaysian Nyonya brunch/lunch—kaya butter toast, nasi lemak, and pulled white coffee.",
+        schedulingConstraints: "Transit: 8 min walk from Moxy NYC LES.",
         lat: 40.7139,
-        lng: -73.9909
+        lng: -73.9905
       },
       {
         id: "sun-02",
         sortOrder: 13,
         isConfirmed: false,
         scheduledDay: "12/13/2026",
-        confirmedTime: "2:00 PM",
+        confirmedTime: "Afternoon",
         timeSortMinutes: 14 * 60,
         blockDuration: "1.5 hrs",
-        activity: "FiDi / Seaport Holiday Stroll",
+        activity: "FiDi / Seaport Stroll before Overstory",
         category: "Sightseeing",
-        address: "Pier 17, 89 South St, New York, NY 10038",
+        address: "Financial District / Seaport, New York, NY 10005",
         reservationStatus: "Flexible",
-        activityNotes: "Walk down to historic cobblestone Fulton St, Pier 17 waterfront, and the Seaport Christmas tree before Overstory.",
-        schedulingConstraints: "Transit: ~15 min walk south down Pike/South St along the East River waterfront.",
-        lat: 40.7061,
-        lng: -74.0033
+        activityNotes: "Stroll historic cobblestone Fulton St, Pier 17 waterfront, and the Seaport Christmas tree before sunset drinks.",
+        schedulingConstraints: "Transit: ~15 min walk south from E Broadway into FiDi & Seaport.",
+        lat: 40.7064,
+        lng: -74.0094
       },
       {
         id: "sun-03",
@@ -978,9 +1018,9 @@
         address: "70 Pine St, 64th Floor, New York, NY 10005",
         reservationStatus: "BOOKED @ 4:00 PM",
         activityNotes: "64th-floor Art Deco sky bar with 360° wraparound terraces overlooking NYC bridges & harbor at sunset.",
-        schedulingConstraints: "Transit: 8 min walk inland from Seaport up Wall St / Pine St.",
-        lat: 40.7066,
-        lng: -74.0076
+        schedulingConstraints: "Transit: ~15 min via J/Z from Bowery or 20 min walk (steps from FiDi/Seaport).",
+        lat: 40.7064,
+        lng: -74.0077
       },
       {
         id: "sun-04",
@@ -995,9 +1035,9 @@
         address: "149 W 45th St, New York, NY 10036",
         reservationStatus: "Confirmed @ 6:30 PM",
         activityNotes: "Broadway comedy smash—80-minute runtime (curtain 6:30 PM, out ~7:50 PM).",
-        schedulingConstraints: "Transit: Leave Overstory by 5:45 PM sharp! Take 2/3 express from Wall St straight to Times Sq–42 St (~18 min).",
-        lat: 40.7574,
-        lng: -73.9846
+        schedulingConstraints: "Transit: ~20 min via 2/3 or R/W uptown from FiDi (leave Overstory by 5:45 PM sharp).",
+        lat: 40.7579,
+        lng: -73.9850
       },
       {
         id: "sun-05",
@@ -1012,9 +1052,9 @@
         address: "16 W 22nd St, New York, NY 10010",
         reservationStatus: "BOOKED @ 9:30 PM",
         activityNotes: "Michelin-starred Korean BBQ Butcher's Feast finale in Flatiron.",
-        schedulingConstraints: "Transit: R/W train from Times Sq–42 St to 23rd St (~10 min) or 12 min cab down Broadway.",
-        lat: 40.7411,
-        lng: -73.9912
+        schedulingConstraints: "Transit: ~12 min via R/W or F/M from Times Sq / 42nd St.",
+        lat: 40.7412,
+        lng: -73.9915
       },
 
       // MONDAY, DEC 14
@@ -1023,34 +1063,34 @@
         sortOrder: 17,
         isConfirmed: false,
         scheduledDay: "12/14/2026",
-        confirmedTime: "10:30 AM",
+        confirmedTime: "Morning",
         timeSortMinutes: 10 * 60 + 30,
         blockDuration: "1.5 hrs",
-        activity: "Final Coffee & Bagels / Pastries near Bowery",
+        activity: "Bagels / Coffee & Pack-up",
         category: "Breakfast",
         address: "145 Bowery, New York, NY 10002",
         reservationStatus: "Flexible",
-        activityNotes: "Casual final morning coffee, bagels, or pastries around Bowery & Nolita before packing up.",
+        activityNotes: "Grab bagels & coffee around Bowery/Nolita and pack up bags at Moxy LES.",
         schedulingConstraints: "Transit: Steps from Moxy NYC Lower East Side.",
-        lat: 40.7195,
-        lng: -73.9935
+        lat: 40.7192,
+        lng: -73.9936
       },
       {
         id: "mon-02",
         sortOrder: 18,
         isConfirmed: true,
         scheduledDay: "12/14/2026",
-        confirmedTime: "2:00 PM",
+        confirmedTime: "Afternoon",
         timeSortMinutes: 14 * 60,
         blockDuration: "3 hrs",
-        activity: "Checkout & Departure from Moxy NYC LES",
+        activity: "Departures to Airport (EWR / JFK / LGA)",
         category: "Travel/logistics",
         address: "145 Bowery, New York, NY 10002",
         reservationStatus: "Confirmed Checkout",
-        activityNotes: "Check out of Moxy NYC Lower East Side, grab bags, and depart for airport.",
-        schedulingConstraints: "Transit: Allow 60–75 min for Monday afternoon airport traffic via Williamsburg Bridge / BQE.",
-        lat: 40.7191,
-        lng: -73.9942
+        activityNotes: "Check out of Moxy NYC Lower East Side and head out to EWR / JFK / LGA.",
+        schedulingConstraints: "Transit: Allow 60–75 min for Monday afternoon airport traffic.",
+        lat: 40.7192,
+        lng: -73.9936
       },
 
       // IDEA SANDBOX / UNCONFIRMED & BACKUP PICKS
@@ -1113,7 +1153,7 @@
         confirmedTime: "Brooklyn Afternoon",
         timeSortMinutes: 25 * 60 + 30,
         blockDuration: "2.5 hrs",
-        activity: "Brooklyn Heights Promenade & Atlantic Ave Shopping / The Primary Essentials",
+        activity: "Brooklyn Heights Promenade & Atlantic Ave Shopping (The Primary Essentials)",
         category: "Shopping",
         address: "372 Atlantic Ave, Brooklyn, NY 11217",
         reservationStatus: "Flexible",
@@ -1212,17 +1252,34 @@
         sortOrder: 28,
         isConfirmed: false,
         scheduledDay: "(unscheduled)",
-        confirmedTime: "Holiday Kitsch",
+        confirmedTime: "LES Classic",
         timeSortMinutes: 26 * 60 + 30,
         blockDuration: "1.5 hrs",
-        activity: "Rolf's German Restaurant",
+        activity: "Katz's Delicatessen",
+        category: "Lunch",
+        address: "205 E Houston St, New York, NY 10002",
+        reservationStatus: "Walk-in / Ticket",
+        activityNotes: "Iconic Lower East Side pastrami on rye, matzo ball soup, and pickles—just a few blocks from Moxy LES.",
+        schedulingConstraints: "Transit: 8 min walk northeast from Moxy NYC LES along Bowery & E Houston.",
+        lat: 40.7223,
+        lng: -73.9874
+      },
+      {
+        id: "sbx-11",
+        sortOrder: 29,
+        isConfirmed: false,
+        scheduledDay: "(unscheduled)",
+        confirmedTime: "East Village Cocktails",
+        timeSortMinutes: 26 * 60 + 40,
+        blockDuration: "1.5 hrs",
+        activity: "Angel's Share",
         category: "Cocktails",
-        address: "281 3rd Ave, New York, NY 10010",
-        reservationStatus: "Walk-in / Bar",
-        activityNotes: "Legendary ceiling-to-floor icicles, ornaments, and spiced glühwein. Best for 1 drink at the bar.",
-        schedulingConstraints: "Transit: 6 train to 23rd St + 4 min walk north on 3rd Ave.",
-        lat: 40.7381,
-        lng: -73.9838
+        address: "45 Grove St, New York, NY 10014",
+        reservationStatus: "Walk-in / Waitlist",
+        activityNotes: "Legendary Japanese-influenced speakeasy cocktail bar in the West Village.",
+        schedulingConstraints: "Transit: 4 min walk from Christopher St–Sheridan Sq (1 train) or W 4th St.",
+        lat: 40.7330,
+        lng: -74.0029
       }
     ];
 
@@ -1380,6 +1437,16 @@
         dayMap: true,
         allMap: true,
         sandboxMap: true
+      },
+      mapRenderMode: {
+        dayMap: "tiles",
+        allMap: "tiles",
+        sandboxMap: "tiles"
+      },
+      vectorViewState: {
+        dayMap: { zoom: 1, panX: 0, panY: 0, selectedPinId: null },
+        allMap: { zoom: 1, panX: 0, panY: 0, selectedPinId: null },
+        sandboxMap: { zoom: 1, panX: 0, panY: 0, selectedPinId: null }
       }
     };
 
@@ -2068,11 +2135,11 @@
       renderCurrentView();
 
       if (tabName === "daymap") {
-        setTimeout(() => initOrUpdateDayMap(), 60);
+        requestAnimationFrame(() => initOrUpdateDayMap());
       } else if (tabName === "map") {
-        setTimeout(() => initOrUpdateMap(), 60);
+        requestAnimationFrame(() => initOrUpdateMap());
       } else if (tabName === "sandbox" && state.sandboxMapOpen) {
-        setTimeout(() => initOrUpdateSandboxMap(), 60);
+        requestAnimationFrame(() => initOrUpdateSandboxMap());
       }
     };
 
@@ -2194,190 +2261,231 @@
     };
 
     // =========================================================================
-    // 7. FILTERED DATA & RENDER DISPATCHER
+    // 9. BULLETPROOF LEAFLET MAPS + STYLIZED NYC VECTOR MAP FALLBACK & TOGGLE
     // =========================================================================
-    function getFilteredActivities(includeSandbox = false) {
-      const catFilter = document.getElementById("global-category-filter")?.value || "ALL";
-      return state.activities.filter(a => {
-        if (!includeSandbox && a.scheduledDay === "(unscheduled)") return false;
-        if (state.confirmedFilter === "CONFIRMED" && !a.isConfirmed) return false;
-        if (catFilter !== "ALL" && a.category !== catFilter) return false;
-        return true;
-      });
+    const NYC_BOUNDS = {
+      minLat: 40.678,
+      maxLat: 40.778,
+      minLng: -74.022,
+      maxLng: -73.946
+    };
+
+    function projectNycToSvg(lat, lng) {
+      const W = 800;
+      const H = 640;
+      const x = ((lng - NYC_BOUNDS.minLng) / (NYC_BOUNDS.maxLng - NYC_BOUNDS.minLng)) * W;
+      const y = (1 - (lat - NYC_BOUNDS.minLat) / (NYC_BOUNDS.maxLat - NYC_BOUNDS.minLat)) * H;
+      return {
+        x: Math.max(24, Math.min(W - 24, x)),
+        y: Math.max(24, Math.min(H - 24, y))
+      };
     }
 
-    function renderCurrentView() {
-      updateSummaryStrip();
-      if (state.activeTab === "schedule") renderScheduleView();
-      if (state.activeTab === "daymap") initOrUpdateDayMap();
-      if (state.activeTab === "map") initOrUpdateMap();
-      if (state.activeTab === "sandbox") renderSandboxView();
-      if (state.activeTab === "table") renderTableView();
-      lucide.createIcons();
+    function updateMapModeButtons(mapKey) {
+      const mode = state.mapRenderMode[mapKey] || "tiles";
+      const tilesBtn = document.getElementById(`mode-btn-${mapKey}-tiles`);
+      const vectorBtn = document.getElementById(`mode-btn-${mapKey}-vector`);
+      if (tilesBtn && vectorBtn) {
+        if (mode === "tiles") {
+          tilesBtn.className = "min-h-[28px] px-2.5 py-0.5 rounded-md bg-[#143628] text-amber-200 font-extrabold text-[11px] transition";
+          vectorBtn.className = "min-h-[28px] px-2.5 py-0.5 rounded-md text-zinc-700 hover:text-zinc-950 font-extrabold text-[11px] transition";
+        } else {
+          vectorBtn.className = "min-h-[28px] px-2.5 py-0.5 rounded-md bg-[#B91C1C] text-white font-extrabold text-[11px] transition";
+          tilesBtn.className = "min-h-[28px] px-2.5 py-0.5 rounded-md text-zinc-700 hover:text-zinc-950 font-extrabold text-[11px] transition";
+        }
+      }
+
+      const vecElId = mapKey === "dayMap" ? "nyc-day-vector" : (mapKey === "allMap" ? "nyc-all-vector" : "nyc-sandbox-vector");
+      const vecEl = document.getElementById(vecElId);
+      if (vecEl) {
+        if (mode === "vector") {
+          vecEl.classList.remove("hidden");
+        } else {
+          vecEl.classList.add("hidden");
+        }
+      }
     }
 
-    function updateSummaryStrip() {
-      const scheduled = state.activities.filter(a => a.scheduledDay !== "(unscheduled)");
-      const sandbox = state.activities.filter(a => a.scheduledDay === "(unscheduled)");
-      const confirmedCount = scheduled.filter(a => a.isConfirmed).length;
-      const flexCount = scheduled.length - confirmedCount;
+    window.setMapRenderMode = function(mapKey, mode) {
+      state.mapRenderMode[mapKey] = mode;
+      updateMapModeButtons(mapKey);
+      if (mapKey === "dayMap") initOrUpdateDayMap();
+      if (mapKey === "allMap") initOrUpdateMap();
+      if (mapKey === "sandboxMap") initOrUpdateSandboxMap();
+    };
 
-      const countEl = document.getElementById("summary-counts");
-      if (countEl) countEl.textContent = `${confirmedCount} Confirmed • ${flexCount} Flex`;
+    window.zoomVectorMap = function(mapKey, delta) {
+      const vs = state.vectorViewState[mapKey];
+      if (!vs) return;
+      vs.zoom = Math.max(1, Math.min(3.2, Number((vs.zoom + delta).toFixed(2))));
+      if (vs.zoom === 1) {
+        vs.panX = 0;
+        vs.panY = 0;
+      }
+      if (mapKey === "dayMap") initOrUpdateDayMap();
+      if (mapKey === "allMap") initOrUpdateMap();
+      if (mapKey === "sandboxMap") initOrUpdateSandboxMap();
+    };
 
-      const sandboxEl = document.getElementById("summary-sandbox-count");
-      if (sandboxEl) sandboxEl.textContent = `${sandbox.length} Holiday Ideas`;
+    window.selectVectorPin = function(mapKey, pinId) {
+      const vs = state.vectorViewState[mapKey];
+      if (!vs) return;
+      vs.selectedPinId = vs.selectedPinId === pinId ? null : pinId;
+      if (mapKey === "dayMap") initOrUpdateDayMap();
+      if (mapKey === "allMap") initOrUpdateMap();
+      if (mapKey === "sandboxMap") initOrUpdateSandboxMap();
+    };
 
-      const headerBadge = document.getElementById("header-sandbox-badge");
-      if (headerBadge) headerBadge.textContent = sandbox.length;
-    }
-
-    // =========================================================================
-    // 8. VIEW 1: DAY-BY-DAY SCHEDULE RENDERER
-    // =========================================================================
-    function renderScheduleView() {
-      const container = document.getElementById("view-schedule");
+    function renderStylizedNycVectorMap(containerId, mapKey, options) {
+      const container = document.getElementById(containerId);
       if (!container) return;
 
-      const allDays = ["12/10/2026", "12/11/2026", "12/12/2026", "12/13/2026", "12/14/2026"];
-      const visibleDays = state.selectedDay === "ALL" ? allDays : [state.selectedDay];
-      const filtered = getFilteredActivities(false);
+      const { pins = [], routes = [], userCoords = null } = options;
+      const vs = state.vectorViewState[mapKey] || { zoom: 1, panX: 0, panY: 0, selectedPinId: null };
+      const basePt = projectNycToSvg(HOME_BASE.lat, HOME_BASE.lng);
 
-      container.innerHTML = visibleDays.map(dayKey => {
-        const theme = DAY_THEMES[dayKey];
-        const items = filtered
-          .filter(a => a.scheduledDay === dayKey)
-          .sort((a, b) => (a.timeSortMinutes || 9999) - (b.timeSortMinutes || 9999));
+      const neighborhoods = [
+        { name: "CENTRAL PARK", lat: 40.7705, lng: -73.9725 },
+        { name: "UPPER EAST SIDE", lat: 40.7715, lng: -73.9565 },
+        { name: "MIDTOWN", lat: 40.7555, lng: -73.9845 },
+        { name: "FLATIRON", lat: 40.7415, lng: -73.9905 },
+        { name: "WEST VILLAGE", lat: 40.7325, lng: -74.0035 },
+        { name: "EAST VILLAGE", lat: 40.7268, lng: -73.9845 },
+        { name: "SOHO", lat: 40.7235, lng: -74.0005 },
+        { name: "LOWER EAST SIDE", lat: 40.7175, lng: -73.9885 },
+        { name: "FIDI / SEAPORT", lat: 40.7068, lng: -74.0085 },
+        { name: "BROOKLYN HEIGHTS", lat: 40.6945, lng: -73.9955 },
+        { name: "COBBLE HILL", lat: 40.6855, lng: -73.9915 }
+      ];
 
-        const confirmedInDay = items.filter(i => i.isConfirmed).length;
+      const routesSvg = routes.map(r => {
+        if (!r.points || r.points.length < 2) return "";
+        const ptsStr = r.points.map(p => {
+          const xy = projectNycToSvg(p.lat, p.lng);
+          return `${xy.x.toFixed(1)},${xy.y.toFixed(1)}`;
+        }).join(" ");
+        return `<polyline points="${ptsStr}" fill="none" stroke="${r.color}" stroke-width="3.5" stroke-dasharray="7,6" stroke-linecap="round" opacity="0.9" />`;
+      }).join("");
 
+      const pinsSvg = pins.map(pin => {
+        const xy = projectNycToSvg(pin.lat, pin.lng);
+        const isSelected = vs.selectedPinId === pin.id;
         return `
-          <section class="space-y-3">
-            <!-- Day Header Banner -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-[#FFFDF9] rounded-2xl border-2 ${theme.border} px-4 py-3.5 shadow-2xs">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="w-11 h-11 rounded-xl ${theme.badgeBg} ${theme.badgeText} flex items-center justify-center text-xl shrink-0 shadow-2xs">
-                  ${theme.emoji}
-                </div>
-                <div class="min-w-0">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="font-serif text-base sm:text-lg font-extrabold text-[#143628]">${theme.title}</h2>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${theme.lightBg} ${theme.lightText} border ${theme.border}">
-                      ${confirmedInDay} Confirmed / ${items.length} Total
-                    </span>
-                  </div>
-                  <p class="text-xs text-zinc-600 truncate mt-0.5">${theme.subtitle}</p>
-                </div>
-              </div>
-
-              <button onclick="openDayMapFor('${dayKey}', event)" class="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#143628] hover:bg-emerald-900 text-amber-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-2xs transition shrink-0 self-start sm:self-center">
-                <span>🗺️</span>
-                <span>View ${theme.label} Route Map</span>
-              </button>
-            </div>
-
-            <!-- Cards List -->
-            ${items.length === 0 ? `
-              <div class="bg-[#FFFDF9]/80 rounded-2xl border-2 border-dashed border-[#DFD5BE] p-6 text-center text-xs text-zinc-500">
-                No stops match your current filter on ${theme.label}. Try "Show All" or promote an idea from the 🎁 Idea Sandbox!
-              </div>
-            ` : `
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                ${items.map(item => renderScheduleCard(item)).join('')}
-              </div>
-            `}
-          </section>
+          <g transform="translate(${xy.x.toFixed(1)}, ${xy.y.toFixed(1)})" style="cursor:pointer;" onclick="selectVectorPin('${mapKey}', '${pin.id}'); event.stopPropagation();">
+            ${isSelected ? `<circle r="21" fill="${pin.color}" opacity="0.24" />` : ""}
+            <circle r="13" fill="${pin.color}" stroke="#FFFDF9" stroke-width="2.5" />
+            <text y="4" text-anchor="middle" fill="#FFFDF9" font-size="11" font-weight="800" font-family="Inter, sans-serif">${escapeHtml(String(pin.badge))}</text>
+          </g>
         `;
-      }).join('');
-    }
+      }).join("");
 
-    function renderScheduleCard(item) {
-      const catStyle = CATEGORY_STYLES[item.category] || { bg: "bg-zinc-100", text: "text-zinc-800", icon: "map-pin" };
-      const uid = state.currentUser?.uid || "local";
-      const upvotes = Array.isArray(item.upvotes) ? item.upvotes : [];
-      const hasUpvoted = upvotes.some(u => u.startsWith(`${uid}::`) || u === uid);
-      const comments = Array.isArray(item.comments) ? item.comments : [];
-      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.activity + " " + item.address)}`;
+      let userPinSvg = "";
+      if (userCoords) {
+        const uxy = projectNycToSvg(userCoords.lat, userCoords.lng);
+        userPinSvg = `
+          <g transform="translate(${uxy.x.toFixed(1)}, ${uxy.y.toFixed(1)})">
+            <circle r="14" fill="#0284C7" opacity="0.25" />
+            <circle r="7" fill="#0284C7" stroke="#FFFFFF" stroke-width="2.5" />
+          </g>
+        `;
+      }
 
-      return `
-        <article onclick="openDetailModal('${item.id}')" class="group cursor-pointer rounded-2xl border-2 ${item.isConfirmed ? 'bg-[#FFFDF9] border-[#143628]/25 shadow-xs' : 'bg-[#FFFDF9]/90 border-dashed border-amber-400/80'} p-4 hover:border-[#143628] transition flex flex-col justify-between gap-3">
-          <div class="space-y-2.5">
-            <!-- Top Badges Row -->
-            <div class="flex items-start justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-[#143628] text-amber-200">
-                  ${escapeHtml(item.confirmedTime)}
-                </span>
-                <button onclick="toggleConfirmedFlag('${item.id}', event)" class="min-h-[28px] px-2.5 py-0.5 rounded-full text-[11px] font-extrabold transition ${item.isConfirmed ? 'bg-emerald-100 text-[#143628] border border-emerald-300' : 'bg-amber-100 text-amber-900 border border-amber-300'}" title="Tap to toggle Confirmed vs Flexible">
-                  ${item.isConfirmed ? '✅ Confirmed' : '✨ Flexible'}
-                </button>
-                <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold ${catStyle.bg} ${catStyle.text}">
-                  ${escapeHtml(item.category)}
-                </span>
-              </div>
+      const selectedPin = vs.selectedPinId === "BASE"
+        ? { id: "BASE", title: "★ Home Base: Moxy NYC LES", subtitle: HOME_BASE.address, time: "Home Base", address: HOME_BASE.address }
+        : pins.find(p => p.id === vs.selectedPinId);
 
-              <button onclick="toggleUpvote('${item.id}', event)" class="min-w-[40px] min-h-[36px] px-2.5 rounded-xl border ${hasUpvoted ? 'bg-rose-50 border-rose-300 text-[#B91C1C]' : 'bg-[#F7F1E3] border-[#DFD5BE] text-zinc-600 hover:text-[#B91C1C]'} text-xs font-extrabold inline-flex items-center justify-center gap-1 shrink-0 transition">
-                <span>${hasUpvoted ? '❤️' : '🤍'}</span>
-                <span>${upvotes.length}</span>
-              </button>
-            </div>
+      const tx = (400 * (1 - vs.zoom)) + vs.panX;
+      const ty = (320 * (1 - vs.zoom)) + vs.panY;
 
-            <!-- Title & Address -->
-            <div>
-              <h3 class="text-base font-extrabold text-zinc-900 group-hover:text-[#143628] transition leading-snug">
-                ${escapeHtml(item.activity)}
-              </h3>
-              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-600 mt-1">
-                <span class="inline-flex items-center gap-1 font-medium">
-                  <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#B91C1C] shrink-0"></i>
-                  <span>${escapeHtml(item.address)}</span>
-                </span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${getStatusBadgeStyle(item.reservationStatus)}">
-                  ${escapeHtml(item.reservationStatus)}
-                </span>
-              </div>
-            </div>
+      container.innerHTML = `
+        <div class="relative w-full h-full overflow-hidden bg-[#DCEBF2]">
+          <svg viewBox="0 0 800 640" preserveAspectRatio="xMidYMid slice" class="w-full h-full block">
+            <g transform="translate(${tx.toFixed(1)}, ${ty.toFixed(1)}) scale(${vs.zoom})">
+              <!-- Water Background -->
+              <rect x="-100" y="-100" width="1000" height="840" fill="#D5E7F0" />
 
-            <!-- Notes -->
-            ${item.activityNotes && item.activityNotes !== "(none)" ? `
-              <p class="text-xs text-zinc-700 leading-relaxed">
-                ${escapeHtml(item.activityNotes)}
-              </p>
-            ` : ''}
+              <!-- Manhattan Island Landmass -->
+              <path d="M 118,520 L 92,430 L 82,315 L 95,180 L 125,0 L 665,0 L 650,95 L 595,175 L 555,255 L 535,345 L 485,392 L 385,412 L 285,468 L 210,525 L 155,535 Z"
+                    fill="#FBF8F1" stroke="#C5B99E" stroke-width="2" />
 
-            <!-- Transit Callout -->
-            ${item.schedulingConstraints && item.schedulingConstraints !== "(none)" ? `
-              <div class="rounded-xl bg-[#F4EFE4] border border-[#E2D8C1] px-3 py-2 text-[11px] font-medium text-zinc-800 flex items-start gap-2">
-                <span class="shrink-0">🚇</span>
-                <span>${escapeHtml(item.schedulingConstraints)}</span>
-              </div>
-            ` : ''}
+              <!-- Brooklyn Landmass -->
+              <path d="M 320,640 L 325,535 L 385,478 L 485,445 L 615,438 L 760,415 L 820,420 L 820,660 Z"
+                    fill="#F7F2E6" stroke="#C5B99E" stroke-width="2" />
+
+              <!-- Central Park South Green -->
+              <rect x="435" y="15" width="110" height="82" rx="8" fill="#D7EBD8" stroke="#A7C9A9" stroke-width="1.5" />
+
+              <!-- Subtle Manhattan Street Grid Lines -->
+              <g stroke="#EAE2D0" stroke-width="1">
+                <line x1="210" y1="0" x2="145" y2="495" />
+                <line x1="295" y1="0" x2="215" y2="505" />
+                <line x1="380" y1="0" x2="295" y2="455" />
+                <line x1="465" y1="0" x2="385" y2="405" />
+                <line x1="540" y1="0" x2="475" y2="385" />
+                <line x1="100" y1="150" x2="590" y2="165" />
+                <line x1="90" y1="245" x2="550" y2="260" />
+                <line x1="95" y1="335" x2="525" y2="348" />
+                <line x1="120" y1="420" x2="465" y2="402" />
+              </g>
+
+              <!-- East River Bridges -->
+              <line x1="255" y1="482" x2="345" y2="528" stroke="#B91C1C" stroke-width="2.5" stroke-dasharray="3,3" opacity="0.65" />
+              <line x1="305" y1="452" x2="395" y2="488" stroke="#143628" stroke-width="2.5" stroke-dasharray="3,3" opacity="0.65" />
+              <line x1="478" y1="382" x2="605" y2="438" stroke="#D97706" stroke-width="2.5" stroke-dasharray="3,3" opacity="0.65" />
+
+              <!-- Water Labels -->
+              <text x="46" y="290" fill="#6D97AD" font-size="11" font-weight="800" letter-spacing="3" transform="rotate(-82 46 290)" font-family="Inter, sans-serif">HUDSON RIVER</text>
+              <text x="415" y="438" fill="#6D97AD" font-size="10" font-weight="800" letter-spacing="2" transform="rotate(-18 415 438)" font-family="Inter, sans-serif">EAST RIVER</text>
+
+              <!-- Neighborhood Labels -->
+              ${neighborhoods.map(n => {
+                const nxy = projectNycToSvg(n.lat, n.lng);
+                return `<text x="${nxy.x.toFixed(1)}" y="${nxy.y.toFixed(1)}" text-anchor="middle" fill="#8C806A" font-size="9" font-weight="800" letter-spacing="0.8" font-family="Inter, sans-serif">${n.name}</text>`;
+              }).join("")}
+
+              <!-- Route Lines -->
+              ${routesSvg}
+
+              <!-- Stop Pins -->
+              ${pinsSvg}
+
+              <!-- User GPS Dot -->
+              ${userPinSvg}
+
+              <!-- Home Base Star Marker (Moxy NYC LES) -->
+              <g transform="translate(${basePt.x.toFixed(1)}, ${basePt.y.toFixed(1)})" style="cursor:pointer;" onclick="selectVectorPin('${mapKey}', 'BASE'); event.stopPropagation();">
+                <circle r="17" fill="#B91C1C" stroke="#FDE047" stroke-width="3" />
+                <text y="5.5" text-anchor="middle" fill="#FDE047" font-size="16" font-weight="900" font-family="Inter, sans-serif">★</text>
+              </g>
+            </g>
+          </svg>
+
+          <!-- Zoom Controls -->
+          <div class="absolute top-2.5 right-2.5 flex flex-col gap-1 z-20">
+            <button onclick="zoomVectorMap('${mapKey}', 0.45); event.stopPropagation();" class="w-8 h-8 rounded-lg bg-[#FFFDF9] border border-[#143628]/30 text-[#143628] font-extrabold text-sm shadow-xs flex items-center justify-center">+</button>
+            <button onclick="zoomVectorMap('${mapKey}', -0.45); event.stopPropagation();" class="w-8 h-8 rounded-lg bg-[#FFFDF9] border border-[#143628]/30 text-[#143628] font-extrabold text-sm shadow-xs flex items-center justify-center">−</button>
           </div>
 
-          <!-- Card Footer Actions -->
-          <div class="pt-2.5 border-t border-[#EFE8D8] flex items-center justify-between gap-2 text-[11px]">
-            <div class="flex items-center gap-2 text-zinc-500 font-semibold">
-              <span>⏱ ${escapeHtml(item.blockDuration || '1.5 hrs')}</span>
-              <span>•</span>
-              <span>💬 ${comments.length} ${comments.length === 1 ? 'note' : 'notes'}</span>
+          <!-- Selected Pin Info Card -->
+          ${selectedPin ? `
+            <div class="absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto sm:max-w-xs bg-[#FFFDF9] border-2 border-[#143628] rounded-xl p-2.5 shadow-lg z-20 flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#B91C1C]">${escapeHtml(selectedPin.time || 'Stop')}</p>
+                <p class="text-xs font-extrabold text-zinc-900 truncate">${escapeHtml(selectedPin.title)}</p>
+                <p class="text-[11px] text-zinc-600 truncate">${escapeHtml(selectedPin.address)}</p>
+                <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedPin.title + ' ' + selectedPin.address)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-1 text-[11px] font-extrabold text-[#143628] underline">Open in Google Maps ↗</a>
+              </div>
+              <button onclick="selectVectorPin('${mapKey}', '${selectedPin.id}'); event.stopPropagation();" class="text-xs font-extrabold text-zinc-400 hover:text-zinc-800 px-1">✕</button>
             </div>
-
-            <div class="flex items-center gap-1.5">
-              <button onclick="moveToSandbox('${item.id}', event)" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold transition" title="Move back to Idea Sandbox">
-                🎁 Sandbox
-              </button>
-              <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#143628] hover:bg-emerald-900 text-amber-200 font-bold inline-flex items-center gap-1 transition">
-                <span>Maps ↗</span>
-              </a>
+          ` : `
+            <div class="absolute bottom-2 left-2.5 px-2.5 py-1 rounded-lg bg-[#FFFDF9]/90 border border-[#DFD5BE] text-[10px] font-bold text-zinc-700 pointer-events-none">
+              Tap ★ or any numbered pin for details
             </div>
-          </div>
-        </article>
+          `}
+        </div>
       `;
     }
 
-    // =========================================================================
-    // 9. INTERACTIVE LEAFLET MAPS (DAY MAP, ALL MAP, SANDBOX MAP)
-    // =========================================================================
     function createStarBaseIcon() {
       return L.divIcon({
         className: "moxy-star-icon",
@@ -2405,20 +2513,67 @@
       });
     }
 
-    function addTileLayerWithFallback(map) {
+    function addCorsFreeTilesWithAutoFallback(map, mapKey) {
       if (typeof L === "undefined") return;
-      const carto = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        subdomains: "abcd",
+      let loadedAnyTile = false;
+      let switchedToSecondary = false;
+
+      // Primary: Standard OpenStreetMap without crossOrigin attribute (avoids mobile Safari/Chrome CORS blocks)
+      const osmPrimary = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
         maxZoom: 19
       });
-      carto.on("tileerror", () => {
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: "&copy; OpenStreetMap contributors",
+
+      const switchToCartoSecondary = () => {
+        if (switchedToSecondary) return;
+        switchedToSecondary = true;
+        const cartoSecondary = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+          attribution: "&copy; OpenStreetMap &copy; CARTO",
+          subdomains: "abcd",
           maxZoom: 19
-        }).addTo(map);
+        });
+        cartoSecondary.on("tileload", () => { loadedAnyTile = true; });
+        cartoSecondary.addTo(map);
+      };
+
+      osmPrimary.on("tileload", () => {
+        loadedAnyTile = true;
       });
-      carto.addTo(map);
+
+      osmPrimary.on("tileerror", () => {
+        switchToCartoSecondary();
+      });
+
+      osmPrimary.addTo(map);
+
+      // Watchdog: if external tile servers are blocked/offline after 3.5s, seamlessly engage Stylized NYC Map
+      setTimeout(() => {
+        if (!loadedAnyTile && state.mapRenderMode[mapKey] === "tiles") {
+          setMapRenderMode(mapKey, "vector");
+        }
+      }, 3500);
+    }
+
+    function scheduleLeafletInvalidate(map) {
+      if (!map) return;
+      [50, 250, 700].forEach(delay => {
+        setTimeout(() => {
+          try {
+            map.invalidateSize({ animate: false });
+          } catch (e) {}
+        }, delay);
+      });
+    }
+
+    function attachMapResizeObserver(el, map) {
+      if (!el || !map || typeof ResizeObserver === "undefined" || el._hasResizeObserver) return;
+      el._hasResizeObserver = true;
+      const ro = new ResizeObserver(() => {
+        try {
+          map.invalidateSize({ animate: false });
+        } catch (e) {}
+      });
+      ro.observe(el);
     }
 
     window.toggleMobileMapPan = function(mapKey) {
@@ -2445,6 +2600,7 @@
 
     function initOrUpdateDayMap() {
       updateSingleMapDayPills();
+      updateMapModeButtons("dayMap");
       const dayKey = state.selectedSingleMapDay;
       const theme = DAY_THEMES[dayKey] || DAY_THEMES["12/11/2026"];
       const stops = getFilteredActivities(false)
@@ -2533,23 +2689,43 @@
         }
       }
 
-      if (typeof L === "undefined") return;
+      // Always update Stylized Vector NYC Map data
+      const vectorPins = stops.map((s, idx) => ({
+        id: s.id,
+        badge: idx + 1,
+        color: theme.hex,
+        lat: s.lat || HOME_BASE.lat,
+        lng: s.lng || HOME_BASE.lng,
+        title: s.activity,
+        time: `${theme.label} • ${s.confirmedTime}`,
+        address: s.address
+      }));
+      const vectorRoutes = stops.length > 0 ? [{
+        color: theme.hex,
+        points: [{ lat: HOME_BASE.lat, lng: HOME_BASE.lng }, ...vectorPins.map(p => ({ lat: p.lat, lng: p.lng }))]
+      }] : [];
+      renderStylizedNycVectorMap("nyc-day-vector", "dayMap", { pins: vectorPins, routes: vectorRoutes });
+
+      if (typeof L === "undefined") {
+        setMapRenderMode("dayMap", "vector");
+        return;
+      }
       const mapEl = document.getElementById("nyc-day-map");
       if (!mapEl) return;
 
       if (!state.dayMapInstance) {
         state.dayMapInstance = L.map("nyc-day-map", { scrollWheelZoom: false }).setView([HOME_BASE.lat, HOME_BASE.lng], 13);
-        addTileLayerWithFallback(state.dayMapInstance);
+        addCorsFreeTilesWithAutoFallback(state.dayMapInstance, "dayMap");
         state.dayMapMarkersLayer = L.layerGroup().addTo(state.dayMapInstance);
         state.dayMapRoutesLayer = L.layerGroup().addTo(state.dayMapInstance);
+        attachMapResizeObserver(mapEl, state.dayMapInstance);
       }
 
-      state.dayMapInstance.invalidateSize();
+      scheduleLeafletInvalidate(state.dayMapInstance);
       state.dayMapMarkersLayer.clearLayers();
       state.dayMapRoutesLayer.clearLayers();
       state.dayMarkersById = {};
 
-      // Plot Moxy LES Home Base Star Marker
       const baseMarker = L.marker([HOME_BASE.lat, HOME_BASE.lng], { icon: createStarBaseIcon(), zIndexOffset: 1000 })
         .bindTooltip("★ Home Base: Moxy LES", { direction: "top", offset: [0, -14] })
         .bindPopup(`<div class="text-xs space-y-1"><p class="font-extrabold text-[#B91C1C]">★ Home Base: Moxy NYC LES</p><p class="text-zinc-600">${HOME_BASE.address}</p></div>`);
@@ -2595,6 +2771,10 @@
     }
 
     window.focusDayMapStop = function(id) {
+      if (state.mapRenderMode.dayMap === "vector") {
+        selectVectorPin("dayMap", id);
+        return;
+      }
       if (!state.dayMapInstance || !state.dayMarkersById[id]) return;
       const m = state.dayMarkersById[id];
       state.dayMapInstance.setView(m.getLatLng(), 15, { animate: true });
@@ -2602,6 +2782,7 @@
     };
 
     function initOrUpdateMap() {
+      updateMapModeButtons("allMap");
       const dayOrder = ["12/10/2026", "12/11/2026", "12/12/2026", "12/13/2026", "12/14/2026"];
       const visibleDays = state.selectedDay === "ALL" ? dayOrder : [state.selectedDay];
       const stops = getFilteredActivities(false)
@@ -2646,18 +2827,50 @@
         }).join('');
       }
 
-      if (typeof L === "undefined") return;
+      // Always update Stylized Vector NYC Map
+      const vectorPins = [];
+      const vectorRoutes = [];
+      visibleDays.forEach(dKey => {
+        const theme = DAY_THEMES[dKey];
+        const dayStops = stops.filter(s => s.scheduledDay === dKey);
+        const pts = [{ lat: HOME_BASE.lat, lng: HOME_BASE.lng }];
+        dayStops.forEach((s, idx) => {
+          const lat = s.lat || HOME_BASE.lat;
+          const lng = s.lng || HOME_BASE.lng;
+          pts.push({ lat, lng });
+          vectorPins.push({
+            id: s.id,
+            badge: idx + 1,
+            color: theme.hex,
+            lat,
+            lng,
+            title: s.activity,
+            time: `${theme.label} • ${s.confirmedTime}`,
+            address: s.address
+          });
+        });
+        if (pts.length > 1) {
+          vectorRoutes.push({ color: theme.hex, points: pts });
+        }
+      });
+      renderStylizedNycVectorMap("nyc-all-vector", "allMap", { pins: vectorPins, routes: vectorRoutes });
+
+      if (typeof L === "undefined") {
+        setMapRenderMode("allMap", "vector");
+        return;
+      }
       const mapEl = document.getElementById("nyc-map");
       if (!mapEl) return;
 
       if (!state.mapInstance) {
         state.mapInstance = L.map("nyc-map", { scrollWheelZoom: false }).setView([40.735, -73.99], 12);
-        addTileLayerWithFallback(state.mapInstance);
+        addCorsFreeTilesWithAutoFallback(state.mapInstance, "allMap");
         state.mapMarkersLayer = L.layerGroup().addTo(state.mapInstance);
         state.mapRoutesLayer = L.layerGroup().addTo(state.mapInstance);
+        attachMapResizeObserver(mapEl, state.mapInstance);
       }
 
-      state.mapInstance.invalidateSize();
+      scheduleLeafletInvalidate(state.mapInstance);
       state.mapMarkersLayer.clearLayers();
       state.mapRoutesLayer.clearLayers();
       state.markersById = {};
@@ -2704,6 +2917,10 @@
     }
 
     window.focusAllMapStop = function(id) {
+      if (state.mapRenderMode.allMap === "vector") {
+        selectVectorPin("allMap", id);
+        return;
+      }
       if (!state.mapInstance || !state.markersById[id]) return;
       const m = state.markersById[id];
       state.mapInstance.setView(m.getLatLng(), 15, { animate: true });
@@ -2891,17 +3108,41 @@
     }
 
     function initOrUpdateSandboxMap() {
-      if (typeof L === "undefined") return;
+      updateMapModeButtons("sandboxMap");
+      const items = getSortedSandboxItems();
+
+      // Always render Stylized NYC Map for Sandbox
+      const vectorPins = items.map(item => ({
+        id: item.id,
+        badge: "🎁",
+        color: "#143628",
+        lat: item.lat || HOME_BASE.lat,
+        lng: item.lng || HOME_BASE.lng,
+        title: item.activity,
+        time: "🎁 Idea Sandbox",
+        address: item.address
+      }));
+      renderStylizedNycVectorMap("nyc-sandbox-vector", "sandboxMap", {
+        pins: vectorPins,
+        routes: [],
+        userCoords: state.userCoords
+      });
+
+      if (typeof L === "undefined") {
+        setMapRenderMode("sandboxMap", "vector");
+        return;
+      }
       const mapEl = document.getElementById("nyc-sandbox-map");
       if (!mapEl) return;
 
       if (!state.sandboxMapInstance) {
         state.sandboxMapInstance = L.map("nyc-sandbox-map", { scrollWheelZoom: false }).setView([HOME_BASE.lat, HOME_BASE.lng], 12);
-        addTileLayerWithFallback(state.sandboxMapInstance);
+        addCorsFreeTilesWithAutoFallback(state.sandboxMapInstance, "sandboxMap");
         state.sandboxMapMarkersLayer = L.layerGroup().addTo(state.sandboxMapInstance);
+        attachMapResizeObserver(mapEl, state.sandboxMapInstance);
       }
 
-      state.sandboxMapInstance.invalidateSize();
+      scheduleLeafletInvalidate(state.sandboxMapInstance);
       state.sandboxMapMarkersLayer.clearLayers();
       state.sandboxMarkersById = {};
 
@@ -2927,7 +3168,6 @@
         boundsPoints.push([state.userCoords.lat, state.userCoords.lng]);
       }
 
-      const items = getSortedSandboxItems();
       items.forEach(item => {
         const lat = item.lat || HOME_BASE.lat;
         const lng = item.lng || HOME_BASE.lng;
