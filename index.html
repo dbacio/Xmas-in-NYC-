@@ -1449,7 +1449,7 @@
       }
 
       function hasStreetNumber(addr) {
-        return /^\d+[A-Za-z0-9-]*\s+[A-Za-z0-9]/.test(cleanAddressForMaps(addr));
+        return /^(?!\d+(?:st|nd|rd|th)\b)\d+[A-Za-z0-9-]*\s+[A-Za-z0-9]/i.test(cleanAddressForMaps(addr));
       }
 
       function isGenericStopTitle(title) {
@@ -1506,19 +1506,41 @@
 
       var geoWatchId = null;
       var autoGeoChecked = false;
+      var geoRequestSeq = 0;
+
+      function isValidCoords(c) {
+        return !!(c && typeof c.lat === "number" && isFinite(c.lat) && typeof c.lng === "number" && isFinite(c.lng));
+      }
+
+      function isWithinNycBounds(lat, lng) {
+        return lat >= NYC_BOUNDS.minLat && lat <= NYC_BOUNDS.maxLat && lng >= NYC_BOUNDS.minLng && lng <= NYC_BOUNDS.maxLng;
+      }
 
       function isSandboxModalOpen() {
         var mr = document.getElementById("modal-root");
-        return !!(mr && !mr.classList.contains("hidden") && mr.innerHTML.indexOf("Holiday Idea Sandbox") !== -1);
+        return !!(mr && !mr.classList.contains("hidden") && mr.innerHTML.indexOf('data-modal="sandbox"') !== -1);
       }
 
-      function refreshMapsForLocation() {
-        if (isSandboxModalOpen()) {
-          renderSandboxModal();
+      function updateVectorUserDotInPlace() {
+        if (!isValidCoords(state.userCoords)) return false;
+        if (!isWithinNycBounds(state.userCoords.lat, state.userCoords.lng)) return false;
+        var pinEl = document.getElementById("svg-user-location-pin");
+        if (!pinEl) return false;
+        var uxy = projectSvg(state.userCoords.lat, state.userCoords.lng);
+        pinEl.setAttribute("transform", "translate(" + uxy.x.toFixed(1) + "," + uxy.y.toFixed(1) + ")");
+        return true;
+      }
+
+      function refreshMapsForLocation(fromWatch) {
+        if (fromWatch && state.selectedPinId !== "USER_LOCATION" && updateVectorUserDotInPlace()) {
+          return;
         }
-        if (state.activeTab === "daymap") {
+        if (isSandboxModalOpen() && (!fromWatch || state.sandboxMapOpen)) {
+          if (!fromWatch) renderSandboxModal();
+        }
+        if (state.activeTab === "daymap" && state.dayMapMode !== "osm") {
           renderDayMapView();
-        } else if (state.activeTab === "allmap") {
+        } else if (state.activeTab === "allmap" && state.allMapMode !== "osm") {
           renderAllMapView();
         }
       }
@@ -1544,7 +1566,7 @@
                 lng: pos.coords.longitude,
                 accuracy: pos.coords.accuracy
               };
-              refreshMapsForLocation();
+              refreshMapsForLocation(true);
             },
             function (err) {
               if (err && err.code === 1 && geoWatchId !== null) {
@@ -1566,6 +1588,9 @@
           if (typeof cfg.onError === "function") cfg.onError({ code: 2 });
           return;
         }
+        var reqId = ++geoRequestSeq;
+        var originTab = state.activeTab;
+        var originPin = state.selectedPinId;
         if (!cfg.silent) showToast("📍 Finding your location...");
         try {
           navigator.geolocation.getCurrentPosition(
@@ -1576,15 +1601,19 @@
                 accuracy: pos.coords.accuracy
               };
               startGeoWatch();
-              if (cfg.selectUserPin) state.selectedPinId = "USER_LOCATION";
+              if (reqId !== geoRequestSeq) return;
+              if (cfg.selectUserPin && state.activeTab === originTab && state.selectedPinId === originPin) {
+                state.selectedPinId = "USER_LOCATION";
+              }
               if (typeof cfg.onSuccess === "function") {
                 cfg.onSuccess(state.userCoords);
               } else {
-                refreshMapsForLocation();
+                refreshMapsForLocation(false);
                 if (!cfg.silent) showToast("📍 Showing your current location");
               }
             },
             function (err) {
+              if (reqId !== geoRequestSeq) return;
               if (typeof cfg.onError === "function") {
                 cfg.onError(err);
               } else if (!cfg.silent) {
@@ -1594,26 +1623,24 @@
             { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
           );
         } catch (err) {
+          if (reqId !== geoRequestSeq) return;
           if (typeof cfg.onError === "function") cfg.onError(err);
           else if (!cfg.silent) showToast("Unable to determine your location right now", true);
         }
       }
 
       function maybeAutoLocate() {
-        if (autoGeoChecked || state.userCoords) return;
+        if (autoGeoChecked || isValidCoords(state.userCoords)) return;
         if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== "function") return;
+        if (!navigator.permissions || typeof navigator.permissions.query !== "function") return;
         autoGeoChecked = true;
-        if (navigator.permissions && typeof navigator.permissions.query === "function") {
-          try {
-            navigator.permissions.query({ name: "geolocation" }).then(function (status) {
-              if (status && status.state === "granted") {
-                requestUserLocation({ silent: true });
-              }
-            }).catch(function () {});
-          } catch (err) {}
-        } else {
-          requestUserLocation({ silent: true });
-        }
+        try {
+          navigator.permissions.query({ name: "geolocation" }).then(function (status) {
+            if (status && status.state === "granted") {
+              requestUserLocation({ silent: true });
+            }
+          }).catch(function () {});
+        } catch (err) {}
       }
 
       function categoryBadgeStyle(cat) {
@@ -1810,12 +1837,13 @@
         }).join("");
 
         var userMarkup = "";
-        var hasValidUser = !!(userCoords && typeof userCoords.lat === "number" && isFinite(userCoords.lat) && typeof userCoords.lng === "number" && isFinite(userCoords.lng));
-        if (hasValidUser) {
+        var hasValidUser = isValidCoords(userCoords);
+        var userInBounds = hasValidUser && isWithinNycBounds(userCoords.lat, userCoords.lng);
+        if (userInBounds) {
           var uxy = projectSvg(userCoords.lat, userCoords.lng);
           var isUserSel = selectedPinId === "USER_LOCATION";
           userMarkup =
-            '<g transform="translate(' + uxy.x.toFixed(1) + ',' + uxy.y.toFixed(1) + ')" style="cursor:pointer;" data-action="select-pin" data-pin="USER_LOCATION">' +
+            '<g id="svg-user-location-pin" transform="translate(' + uxy.x.toFixed(1) + ',' + uxy.y.toFixed(1) + ')" style="cursor:pointer;" data-action="select-pin" data-pin="USER_LOCATION">' +
               (isUserSel ? '<circle r="22" fill="#0284C7" opacity="0.22" />' : '') +
               '<circle r="15" fill="#0284C7" opacity="0.24" />' +
               '<circle r="7" fill="#0284C7" stroke="#FFFFFF" stroke-width="2.5" />' +
@@ -1831,7 +1859,7 @@
           selectedObj = {
             id: "USER_LOCATION",
             title: "📍 Your Current Location",
-            time: "Live GPS",
+            time: userInBounds ? "Live GPS" : "Live GPS • Outside NYC Map",
             address: dMoxy.toFixed(1) + " mi from Moxy NYC LES" + accStr,
             lat: userCoords.lat,
             lng: userCoords.lng
@@ -1839,6 +1867,10 @@
         } else {
           selectedObj = pins.filter(function (x) { return x.id === selectedPinId; })[0];
         }
+
+        var defaultHint = (hasValidUser && !userInBounds)
+          ? "📍 You are " + haversineMiles(HOME_BASE.lat, HOME_BASE.lng, userCoords.lat, userCoords.lng).toFixed(1) + " mi from Moxy LES (outside map view)"
+          : "Tap ★ Moxy LES or any numbered pin";
 
         var infoCard = selectedObj
           ? '<div class="map-pin-info">' +
@@ -1850,7 +1882,7 @@
               '</div>' +
               '<button type="button" class="close-btn" style="width:30px; height:30px; font-size:14px;" data-action="select-pin" data-pin="">✕</button>' +
             '</div>'
-          : '<div style="position:absolute; bottom:10px; left:10px; background:rgba(255,253,249,0.92); border:1px solid #DFD5BE; padding:5px 10px; border-radius:9px; font-size:11px; font-weight:700; color:#3F3F46;">Tap ★ Moxy LES or any numbered pin</div>';
+          : '<div style="position:absolute; bottom:10px; left:10px; background:rgba(255,253,249,0.92); border:1px solid #DFD5BE; padding:5px 10px; border-radius:9px; font-size:11px; font-weight:700; color:#3F3F46;">' + esc(defaultHint) + '</div>';
 
         return (
           '<div class="map-viewport">' +
@@ -1888,12 +1920,12 @@
                 }).join("") +
                 routesMarkup +
                 pinsMarkup +
-                userMarkup +
                 /* Home Base Star Marker */
                 '<g transform="translate(' + base.x.toFixed(1) + ',' + base.y.toFixed(1) + ')" style="cursor:pointer;" data-action="select-pin" data-pin="HOME_BASE">' +
                   '<circle r="17" fill="#B91C1C" stroke="#FDE047" stroke-width="3" />' +
                   '<text y="5.5" text-anchor="middle" fill="#FDE047" font-size="16" font-weight="900">★</text>' +
                 '</g>' +
+                userMarkup +
               '</g>' +
             '</svg>' +
             '<button type="button" class="map-locate-btn' + (hasValidUser ? ' active' : '') + '" data-action="locate-me">📍 My Location</button>' +
@@ -2213,7 +2245,7 @@
         var raw = getSandboxItems();
         var enriched = raw.map(function (item) {
           var dHotel = haversineMiles(HOME_BASE.lat, HOME_BASE.lng, item.lat || HOME_BASE.lat, item.lng || HOME_BASE.lng);
-          var dMe = state.userCoords
+          var dMe = isValidCoords(state.userCoords)
             ? haversineMiles(state.userCoords.lat, state.userCoords.lng, item.lat || HOME_BASE.lat, item.lng || HOME_BASE.lng)
             : null;
           return { item: item, dHotel: dHotel, dMe: dMe };
@@ -2283,7 +2315,7 @@
             }).join("");
 
         var html =
-          '<div class="modal-header">' +
+          '<div class="modal-header" data-modal="sandbox">' +
             '<div>' +
               '<h3>🎁 Holiday Idea Sandbox (' + enriched.length + ')</h3>' +
               '<div style="font-size:12px; color:#52525B;">Vote on backups, sort by proximity, or promote straight onto a day</div>' +
@@ -2308,7 +2340,7 @@
 
       function renderAddModal(defaultToSandbox) {
         var html =
-          '<div class="modal-header">' +
+          '<div class="modal-header" data-modal="sandbox">' +
             '<h3>' + (defaultToSandbox ? '🎁 Add Idea to Sandbox' : '➕ Add Stop to Itinerary') + '</h3>' +
             '<button type="button" class="close-btn" data-action="close-modal">✕</button>' +
           '</div>' +
@@ -2389,7 +2421,7 @@
             }).join("");
 
         var html =
-          '<div class="modal-header">' +
+          '<div class="modal-header" data-modal="sandbox">' +
             '<h3>✏️ Edit Stop & Group Notes</h3>' +
             '<button type="button" class="close-btn" data-action="close-modal">✕</button>' +
           '</div>' +
@@ -2463,7 +2495,7 @@
 
       function renderNameModal() {
         var html =
-          '<div class="modal-header">' +
+          '<div class="modal-header" data-modal="sandbox">' +
             '<h3>🎅 Set Your Group Name</h3>' +
             '<button type="button" class="close-btn" data-action="close-modal">✕</button>' +
           '</div>' +
@@ -2482,7 +2514,7 @@
 
       function renderResetModal() {
         var html =
-          '<div class="modal-header">' +
+          '<div class="modal-header" data-modal="sandbox">' +
             '<h3>🎄 Reset to Baseline?</h3>' +
             '<button type="button" class="close-btn" data-action="close-modal">✕</button>' +
           '</div>' +
@@ -2558,9 +2590,9 @@
               renderAllMapView();
             }
           } else if (action === "locate-me") {
-            if (state.userCoords) {
+            if (isValidCoords(state.userCoords)) {
               state.selectedPinId = "USER_LOCATION";
-              refreshMapsForLocation();
+              refreshMapsForLocation(false);
               requestUserLocation({ silent: true });
             } else {
               requestUserLocation({ selectUserPin: true, silent: false });
@@ -2618,7 +2650,8 @@
             state.sandboxSort = target.getAttribute("data-sort") || "votes";
             renderSandboxModal();
           } else if (action === "sandbox-gps") {
-            var hadCoords = !!(state.userCoords && isFinite(state.userCoords.lat) && isFinite(state.userCoords.lng));
+            var hadCoords = isValidCoords(state.userCoords);
+            var startSort = state.sandboxSort;
             if (hadCoords) {
               state.sandboxSort = "gps";
               if (isSandboxModalOpen()) renderSandboxModal();
@@ -2626,14 +2659,17 @@
             requestUserLocation({
               silent: hadCoords,
               onSuccess: function () {
+                if (!isSandboxModalOpen()) return;
+                if (!hadCoords && state.sandboxSort !== startSort) return;
                 state.sandboxSort = "gps";
-                if (isSandboxModalOpen()) renderSandboxModal();
+                renderSandboxModal();
                 if (!hadCoords) showToast("📍 Sorted by closest to you!");
               },
               onError: function (err) {
-                if (hadCoords) return;
+                if (hadCoords || !isSandboxModalOpen()) return;
+                if (state.sandboxSort !== startSort) return;
                 state.sandboxSort = "hotel";
-                if (isSandboxModalOpen()) renderSandboxModal();
+                renderSandboxModal();
                 showToast(formatGeoErrorToast(err), true);
               }
             });
@@ -2767,7 +2803,6 @@
           var target = state.items.filter(function (i) { return i.id === editId; })[0];
           if (!target) return;
           var efd = new FormData(form);
-          var prevTitle = target.title;
           var prevAddr = target.address;
           target.title = String(efd.get("title") || target.title).trim();
           target.day = String(efd.get("day") || target.day);
@@ -2778,7 +2813,7 @@
           target.address = String(efd.get("address") || target.address).trim();
           target.transit = String(efd.get("transit") || "").trim();
           target.notes = String(efd.get("notes") || "").trim();
-          if (target.title !== prevTitle || target.address !== prevAddr) {
+          if (target.address !== prevAddr) {
             var updatedCoords = inferCoords(target.title + " " + target.address);
             target.lat = updatedCoords.lat;
             target.lng = updatedCoords.lng;
