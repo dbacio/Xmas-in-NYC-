@@ -19,6 +19,7 @@
  *   SYNC_KEY with any secret passphrase. Leave unset for zero-config group access.
  */
 
+var SPREADSHEET_ID = "1sOnUpZS-7kTl2zvnJsPg_8d_YBOepV7eh5LXjh3L0B8";
 var SHEET_NAME = "Sheet1";
 var DEFAULT_YEAR = 2026;
 var SYNC_COLUMNS = ["App ID", "Votes", "Comments", "Transit", "Coords"];
@@ -157,8 +158,8 @@ function doPost(e) {
    ========================================================================= */
 
 function getTargetSheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss) throw new Error("No active spreadsheet bound to this Apps Script");
+  var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
+  if (!ss) throw new Error("Could not open spreadsheet " + SPREADSHEET_ID);
   var sheet = ss.getSheetByName(SHEET_NAME);
   return sheet || ss.getSheets()[0];
 }
