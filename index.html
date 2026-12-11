@@ -1178,7 +1178,7 @@
             <p class="brand-sub">
               <span>🏨 Moxy NYC LES (145 Bowery)</span>
               <span>•</span>
-              <span id="sync-badge">✨ Ready & Saved Locally</span>
+              <span id="sync-badge" data-action="open-sync-modal" role="button" tabindex="0" style="cursor:pointer; text-decoration:underline dotted; text-underline-offset:2px;" title="Configure Google Sheet sync">✨ Ready &amp; Saved Locally</span>
             </p>
           </div>
         </div>
@@ -1195,6 +1195,16 @@
         <button type="button" class="btn-pill btn-cream" data-action="open-add-modal">
           <span>➕</span>
           <span>Add Stop</span>
+        </button>
+
+        <button type="button" class="btn-pill btn-forest" data-action="sync-now">
+          <span>🔄</span>
+          <span>Sync Sheet</span>
+        </button>
+
+        <button type="button" class="btn-pill btn-forest" data-action="open-sync-modal">
+          <span>☁️</span>
+          <span id="sync-mode-btn-label">2-Way Sync</span>
         </button>
 
         <button type="button" class="btn-pill btn-forest" data-action="open-name-modal">
@@ -1346,6 +1356,17 @@
          ===================================================================== */
       var STORAGE_KEY = "cult_leaders_nyc_2026_v6";
       var USER_KEY = "cult_leaders_nyc_username_v6";
+      var VOTED_KEY = "cult_leaders_nyc_voted_v1";
+      var SYNC_URL_KEY = "cult_leaders_nyc_sync_url_v1";
+      var SYNC_KEY_STORAGE = "cult_leaders_nyc_sync_key_v1";
+
+      var SHEET_ID = "1sOnUpZS-7kTl2zvnJsPg_8d_YBOepV7eh5LXjh3L0B8";
+      var SHEET_GID = "0";
+      var SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/gviz/tq?tqx=out:csv&gid=" + SHEET_GID;
+      var SHEET_EDIT_URL = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/edit?gid=" + SHEET_GID + "#gid=" + SHEET_GID;
+      /* Paste your deployed Apps Script Web App URL here to enable 2-way sync for all users by default */
+      var DEFAULT_APPS_SCRIPT_URL = "";
+      var DEFAULT_YEAR = 2026;
 
       var HOME_BASE = {
         id: "HOME_BASE",
@@ -1449,6 +1470,73 @@
         }
       }
 
+      function loadVotedIds() {
+        try {
+          var raw = localStorage.getItem(VOTED_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              return parsed;
+            }
+          }
+        } catch (err) {}
+        return {};
+      }
+
+      function saveVotedIds(votedIds) {
+        try {
+          localStorage.setItem(VOTED_KEY, JSON.stringify(votedIds || {}));
+        } catch (err) {}
+      }
+
+      function isValidAppsScriptUrl(url) {
+        if (!url || typeof url !== "string") return false;
+        return /^https:\/\/script\.google(?:usercontent)?\.com\/macros\/(?:u\/\d+\/)?s\/[A-Za-z0-9_-]+\/exec$/i.test(url.trim());
+      }
+
+      function parseQueryParams() {
+        var out = {};
+        var search = (window.location && typeof window.location.search === "string") ? window.location.search : "";
+        if (!search || search.length <= 1) return out;
+        var pairs = search.slice(1).split("&");
+        for (var i = 0; i < pairs.length; i++) {
+          var idx = pairs[i].indexOf("=");
+          var rawK = idx === -1 ? pairs[i] : pairs[i].slice(0, idx);
+          var rawV = idx === -1 ? "" : pairs[i].slice(idx + 1);
+          if (!rawK) continue;
+          try {
+            var k = typeof decodeURIComponent === "function" ? decodeURIComponent(rawK.replace(/\+/g, " ")) : rawK;
+            var v = typeof decodeURIComponent === "function" ? decodeURIComponent(rawV.replace(/\+/g, " ")) : rawV;
+            out[k] = v;
+          } catch (err) {}
+        }
+        return out;
+      }
+
+      function loadSyncConfig() {
+        var url = isValidAppsScriptUrl(DEFAULT_APPS_SCRIPT_URL) ? DEFAULT_APPS_SCRIPT_URL.trim() : "";
+        var key = "";
+        try {
+          var storedUrl = localStorage.getItem(SYNC_URL_KEY);
+          if (isValidAppsScriptUrl(storedUrl)) url = storedUrl.trim();
+          var storedKey = localStorage.getItem(SYNC_KEY_STORAGE);
+          if (storedKey) key = storedKey;
+        } catch (err) {}
+
+        var qp = parseQueryParams();
+        if (qp.syncUrl && isValidAppsScriptUrl(qp.syncUrl)) {
+          url = qp.syncUrl.trim();
+          try { localStorage.setItem(SYNC_URL_KEY, url); } catch (err) {}
+        }
+        if (qp.syncKey) {
+          key = qp.syncKey;
+          try { localStorage.setItem(SYNC_KEY_STORAGE, key); } catch (err) {}
+        }
+        return { url: url, key: key };
+      }
+
+      var initialSyncCfg = loadSyncConfig();
+
       var state = {
         items: loadItems(),
         userName: loadUserName(),
@@ -1462,7 +1550,12 @@
         userCoords: null,
         selectedPinId: null,
         snowOn: true,
-        votedIds: {}
+        votedIds: loadVotedIds(),
+        syncUrl: initialSyncCfg.url,
+        syncKey: initialSyncCfg.key,
+        syncStatus: "local",        // local | syncing | saving | two-way | readonly | error
+        lastSyncedAt: null,
+        syncError: ""
       };
 
       /* =====================================================================
@@ -1514,33 +1607,561 @@
 
       function parseTimeMinutes(str) {
         if (!str) return 900;
-        var s = str.toLowerCase();
-        if (s.indexOf("morning") !== -1) return 570;
-        if (s.indexOf("noon") !== -1) return 720;
+        var s = String(str).toLowerCase().trim();
+        var m = s.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
+        if (m) {
+          var h = parseInt(m[1], 10);
+          var min = m[2] ? parseInt(m[2], 10) : 0;
+          var ap = m[3];
+          if (ap === "pm" && h < 12) h += 12;
+          if (ap === "am" && h === 12) h = 24;
+          if (!ap && h >= 1 && h <= 7) h += 12;
+          return h * 60 + min;
+        }
+        if (s.indexOf("morning") !== -1 || s.indexOf("breakfast") !== -1) return 570;
+        if (s.indexOf("brunch") !== -1 || s.indexOf("lunch") !== -1 || s.indexOf("noon") !== -1) return 720;
         if (s.indexOf("afternoon") !== -1) return 870;
         if (s.indexOf("evening") !== -1) return 1140;
         if (s.indexOf("late") !== -1) return 1410;
-        var m = s.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
-        if (!m) return 900;
-        var h = parseInt(m[1], 10);
-        var min = m[2] ? parseInt(m[2], 10) : 0;
-        var ap = m[3];
-        if (ap === "pm" && h < 12) h += 12;
-        if (ap === "am" && h === 12) h = 24;
-        if (!ap && h >= 1 && h <= 7) h += 12;
-        return h * 60 + min;
+        if (s.indexOf("night") !== -1) return 1260;
+        return 900;
       }
+
+      var KNOWN_VENUE_COORDS = [
+        { match: ["145 bowery", "moxy"], lat: 40.7195, lng: -73.9939 },
+        { match: ["123 nassau", "beekman"], lat: 40.7111, lng: -74.0068 },
+        { match: ["127 orchard", "russ & daughters"], lat: 40.7196, lng: -73.9896 },
+        { match: ["42nd st & 6th", "bryant park"], lat: 40.7536, lng: -73.9832 },
+        { match: ["fifth ave & w 49th", "fifth avenue windows"], lat: 40.7585, lng: -73.9786 },
+        { match: ["rockefeller plaza", "rockefeller center skating"], lat: 40.7587, lng: -73.9787 },
+        { match: ["649 e 9th", "miracle on 9th"], lat: 40.7263, lng: -73.9792 },
+        { match: ["515 w 38th"], lat: 40.7578, lng: -73.9985 },
+        { match: ["372 atlantic", "primary essentials"], lat: 40.6874, lng: -73.9854 },
+        { match: ["97 first ave", "schmuck"], lat: 40.7265, lng: -73.9866 },
+        { match: ["55 christopher"], lat: 40.7336, lng: -74.0021 },
+        { match: ["339 e 75th", "nr dinner"], lat: 40.7703, lng: -73.9562 },
+        { match: ["130 w 3rd", "comedy cellar", "village underground"], lat: 40.7307, lng: -74.0009 },
+        { match: ["151 e broadway", "kopitiam"], lat: 40.7138, lng: -73.9907 },
+        { match: ["columbus circle"], lat: 40.7680, lng: -73.9819 },
+        { match: ["830 5th ave", "wollman rink"], lat: 40.7678, lng: -73.9744 },
+        { match: ["wall st & broad"], lat: 40.7067, lng: -74.0105 },
+        { match: ["70 pine", "overstory"], lat: 40.7066, lng: -74.0077 },
+        { match: ["149 w 45th", "lyceum", "oh, mary"], lat: 40.7579, lng: -73.9849 },
+        { match: ["16 w 22nd", "cote"], lat: 40.7412, lng: -73.9914 },
+        { match: ["113 st marks", "please don't tell"], lat: 40.7272, lng: -73.9838 },
+        { match: ["brooklyn heights / downtown"], lat: 40.6930, lng: -73.9910 },
+        { match: ["brooklyn heights"], lat: 40.6960, lng: -73.9955 },
+        { match: ["5 w 32nd", "nubiani"], lat: 40.7475, lng: -73.9862 },
+        { match: ["210 smith", "clover club"], lat: 40.6845, lng: -73.9926 },
+        { match: ["320 atlantic", "french louie"], lat: 40.6881, lng: -73.9873 },
+        { match: ["89 south st", "the fulton"], lat: 40.7058, lng: -74.0018 },
+        { match: ["115 allen", "double chicken"], lat: 40.7192, lng: -73.9903 },
+        { match: ["120 rivington", "supermoon"], lat: 40.7203, lng: -73.9872 },
+        { match: ["281 3rd ave", "rolf's"], lat: 40.7381, lng: -73.9837 }
+      ];
 
       function inferCoords(text) {
         var t = (text || "").toLowerCase();
         if (t.indexOf("brooklyn") !== -1 || t.indexOf("atlantic") !== -1 || t.indexOf("smith") !== -1) return { lat: 40.6868, lng: -73.9885 };
-        if (t.indexOf("fidi") !== -1 || t.indexOf("pine") !== -1 || t.indexOf("seaport") !== -1 || t.indexOf("south st") !== -1) return { lat: 40.7064, lng: -74.0065 };
-        if (t.indexOf("west village") !== -1 || t.indexOf("w 3rd") !== -1 || t.indexOf("bleecker") !== -1) return { lat: 40.7312, lng: -74.0015 };
+        if (t.indexOf("fidi") !== -1 || t.indexOf("pine") !== -1 || t.indexOf("seaport") !== -1 || t.indexOf("south st") !== -1 || t.indexOf("wall st") !== -1 || t.indexOf("nassau") !== -1) return { lat: 40.7064, lng: -74.0065 };
+        if (t.indexOf("west village") !== -1 || t.indexOf("w 3rd") !== -1 || t.indexOf("bleecker") !== -1 || t.indexOf("christopher") !== -1) return { lat: 40.7312, lng: -74.0015 };
         if (t.indexOf("east village") !== -1 || t.indexOf("9th") !== -1 || t.indexOf("first ave") !== -1 || t.indexOf("st marks") !== -1) return { lat: 40.7265, lng: -73.9852 };
         if (t.indexOf("flatiron") !== -1 || t.indexOf("22nd") !== -1 || t.indexOf("26th") !== -1 || t.indexOf("gramercy") !== -1) return { lat: 40.7415, lng: -73.9895 };
-        if (t.indexOf("midtown") !== -1 || t.indexOf("42nd") !== -1 || t.indexOf("45th") !== -1 || t.indexOf("32nd") !== -1 || t.indexOf("bryant") !== -1) return { lat: 40.7545, lng: -73.9845 };
+        if (t.indexOf("38th") !== -1 || t.indexOf("hudson yards") !== -1) return { lat: 40.7555, lng: -73.9985 };
+        if (t.indexOf("midtown") !== -1 || t.indexOf("42nd") !== -1 || t.indexOf("45th") !== -1 || t.indexOf("32nd") !== -1 || t.indexOf("bryant") !== -1 || t.indexOf("rockefeller") !== -1 || t.indexOf("fifth ave") !== -1) return { lat: 40.7545, lng: -73.9845 };
+        if (t.indexOf("columbus circle") !== -1) return { lat: 40.7680, lng: -73.9819 };
         if (t.indexOf("upper east") !== -1 || t.indexOf("75th") !== -1 || t.indexOf("central park") !== -1) return { lat: 40.7703, lng: -73.9615 };
         return { lat: 40.7195, lng: -73.9920 };
+      }
+
+      function resolveCoordsForItem(title, address, explicitLat, explicitLng) {
+        if (typeof explicitLat === "number" && isFinite(explicitLat) && typeof explicitLng === "number" && isFinite(explicitLng)) {
+          return { lat: explicitLat, lng: explicitLng, coordsInferred: false };
+        }
+        var hay = (String(address || "") + " " + String(title || "")).toLowerCase();
+        for (var i = 0; i < KNOWN_VENUE_COORDS.length; i++) {
+          var entry = KNOWN_VENUE_COORDS[i];
+          for (var j = 0; j < entry.match.length; j++) {
+            if (hay.indexOf(entry.match[j]) !== -1) {
+              return { lat: entry.lat, lng: entry.lng, coordsInferred: false };
+            }
+          }
+        }
+        var fallback = inferCoords(hay);
+        return { lat: fallback.lat, lng: fallback.lng, coordsInferred: true };
+      }
+
+      /* =====================================================================
+         3B. GOOGLE SHEETS LIVE SYNC ENGINE (READ-ONLY CSV + 2-WAY APPS SCRIPT)
+         ===================================================================== */
+      var syncSeq = 0;
+      var pendingWrites = 0;
+
+      function slugifyTitle(text) {
+        var s = String(text || "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "")
+          .slice(0, 48);
+        return s || "item";
+      }
+
+      function normalizeSheetDay(raw) {
+        var s = String(raw || "").trim();
+        if (!s || /^sandbox$/i.test(s) || /^\(unscheduled\)$/i.test(s)) return "SANDBOX";
+        var m = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
+        if (m) {
+          var mm = parseInt(m[1], 10);
+          var dd = parseInt(m[2], 10);
+          var yy = m[3] ? parseInt(m[3], 10) : DEFAULT_YEAR;
+          if (yy < 100) yy = 2000 + yy;
+          var key = mm + "/" + dd + "/" + yy;
+          return DAY_META[key] ? key : "SANDBOX";
+        }
+        return DAY_META[s] ? s : "SANDBOX";
+      }
+
+      function formatSheetClockTime(raw) {
+        var s = String(raw || "").trim();
+        if (!s) return "";
+        var m24 = s.match(/^(\d{1,2}):(\d{2})$/);
+        if (m24) {
+          var h = parseInt(m24[1], 10);
+          var min = m24[2];
+          if (h >= 0 && h <= 23) {
+            var suffix = h >= 12 ? "PM" : "AM";
+            var h12 = h % 12;
+            if (h12 === 0) h12 = 12;
+            return h12 + ":" + min + " " + suffix;
+          }
+        }
+        return s;
+      }
+
+      function mapSheetCategory(rawCat, title) {
+        var c = String(rawCat || "").trim().toLowerCase();
+        var t = String(title || "").toLowerCase();
+        if (c === "dining" || c === "breakfast" || c === "lunch" || c === "dinner" || c.indexOf("food") !== -1) return "Dining";
+        if (c === "drinks" || c === "cocktails" || c === "bar") return "Drinks";
+        if (c === "shopping") return "Shopping";
+        if (c === "hotel" || c.indexOf("travel") !== -1 || c.indexOf("logistics") !== -1) return "Hotel";
+        if (c === "show") return "Show";
+        if (c === "nightlife") return "Nightlife";
+        if (c === "entertainment") {
+          if (t.indexOf("comedy") !== -1 || t.indexOf("club") !== -1 || t.indexOf("late") !== -1) return "Nightlife";
+          if (t.indexOf("rink") !== -1 || t.indexOf("skating") !== -1) return "Activity";
+          return "Show";
+        }
+        return "Activity";
+      }
+
+      function parseCsv(text) {
+        var rows = [];
+        var row = [];
+        var cell = "";
+        var inQuotes = false;
+        var s = String(text || "");
+        if (s.charCodeAt(0) === 0xFEFF) s = s.slice(1);
+        for (var i = 0; i < s.length; i++) {
+          var ch = s.charAt(i);
+          if (inQuotes) {
+            if (ch === '"') {
+              if (i + 1 < s.length && s.charAt(i + 1) === '"') {
+                cell += '"';
+                i += 1;
+              } else {
+                inQuotes = false;
+              }
+            } else {
+              cell += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === ",") {
+              row.push(cell);
+              cell = "";
+            } else if (ch === "\r") {
+              if (i + 1 < s.length && s.charAt(i + 1) === "\n") i += 1;
+              row.push(cell);
+              rows.push(row);
+              row = [];
+              cell = "";
+            } else if (ch === "\n") {
+              row.push(cell);
+              rows.push(row);
+              row = [];
+              cell = "";
+            } else {
+              cell += ch;
+            }
+          }
+        }
+        if (cell.length > 0 || row.length > 0) {
+          row.push(cell);
+          rows.push(row);
+        }
+        return rows;
+      }
+
+      function parseCoordsCell(raw) {
+        var s = String(raw || "").trim();
+        if (!s) return null;
+        var m = s.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+        if (!m) return null;
+        var lat = parseFloat(m[1]);
+        var lng = parseFloat(m[2]);
+        return isFinite(lat) && isFinite(lng) ? { lat: lat, lng: lng } : null;
+      }
+
+      function parseCommentsCell(raw) {
+        if (Array.isArray(raw)) {
+          return raw.filter(function (c) { return c && typeof c.text === "string" && c.text.trim(); }).map(function (c) {
+            return { author: String(c.author || "Holiday Elf"), text: String(c.text) };
+          });
+        }
+        var s = String(raw || "").trim();
+        if (!s) return [];
+        try {
+          var parsed = JSON.parse(s);
+          return Array.isArray(parsed) ? parseCommentsCell(parsed) : [];
+        } catch (err) {
+          return [];
+        }
+      }
+
+      function normalizeRemoteItem(raw, usedIds) {
+        var title = String(raw && raw.title ? raw.title : "").trim();
+        if (!title) return null;
+        var day = normalizeSheetDay(raw.day);
+        var confirmed = Boolean(raw.confirmed) && day !== "SANDBOX";
+        var timeSlot = String(raw.timeSlot || "").trim();
+        var confirmedTime = formatSheetClockTime(raw.confirmedTime || "");
+        var displayTime = formatSheetClockTime(raw.time || "") || confirmedTime || timeSlot || (day === "SANDBOX" ? "Idea" : "Flex");
+        var address = String(raw.address || "").trim() || "New York, NY";
+        var coords = resolveCoordsForItem(title, address, raw.lat, raw.lng);
+
+        var id = String(raw.id || "").trim();
+        if (!id) {
+          var baseId = "sheet-" + slugifyTitle(title);
+          id = baseId;
+          var suffix = 2;
+          while (usedIds[id]) {
+            id = baseId + "-" + suffix;
+            suffix += 1;
+          }
+        }
+        usedIds[id] = true;
+
+        var votes = parseInt(raw.votes, 10);
+        if (!isFinite(votes) || votes < 0) votes = 0;
+
+        return {
+          id: id,
+          rowNumber: typeof raw.rowNumber === "number" && isFinite(raw.rowNumber) ? raw.rowNumber : null,
+          day: day,
+          time: displayTime,
+          timeSlot: timeSlot,
+          confirmedTime: confirmedTime,
+          mins: parseTimeMinutes(confirmedTime || displayTime || timeSlot),
+          confirmed: confirmed,
+          category: mapSheetCategory(raw.sheetCategory || raw.category, title),
+          sheetCategory: String(raw.sheetCategory || "").trim(),
+          title: title,
+          address: address,
+          lat: coords.lat,
+          lng: coords.lng,
+          coordsInferred: coords.coordsInferred,
+          transit: String(raw.transit || "").trim(),
+          notes: String(raw.notes || "").trim(),
+          reservationStatus: String(raw.reservationStatus || "").trim(),
+          blockDuration: String(raw.blockDuration || "").trim(),
+          constraints: String(raw.constraints || "").trim(),
+          votes: votes,
+          comments: parseCommentsCell(raw.comments)
+        };
+      }
+
+      function normalizeRemoteItems(list) {
+        var usedIds = {};
+        var out = [];
+        for (var i = 0; i < list.length; i++) {
+          var norm = normalizeRemoteItem(list[i], usedIds);
+          if (norm) out.push(norm);
+        }
+        return out;
+      }
+
+      function parseSheetCsvToItems(csvText) {
+        var trimmed = String(csvText || "").trim();
+        if (/^<!doctype/i.test(trimmed) || /^<html/i.test(trimmed)) {
+          throw new Error("Google Sheet requires login — share as 'Anyone with the link' or configure Apps Script");
+        }
+        var rows = parseCsv(csvText);
+        if (rows.length < 2) return [];
+
+        var headerMap = {};
+        for (var h = 0; h < rows[0].length; h++) {
+          var key = String(rows[0][h] || "").trim().toLowerCase();
+          if (key && headerMap[key] === undefined) headerMap[key] = h;
+        }
+        function idxOf(names, fallback) {
+          for (var i = 0; i < names.length; i++) {
+            if (headerMap[names[i]] !== undefined) return headerMap[names[i]];
+          }
+          return fallback;
+        }
+
+        var cActivity = idxOf(["activity", "title", "name"], 0);
+        var cCategory = idxOf(["category"], 1);
+        var cConfirmed = idxOf(["confirmed?", "confirmed"], 2);
+        var cDay = idxOf(["scheduled day", "day", "date"], 3);
+        var cTimeSlot = idxOf(["time slot"], 4);
+        var cConfirmedTime = idxOf(["confirmed time", "time"], 5);
+        var cBlockDur = idxOf(["block duration"], 6);
+        var cAddress = idxOf(["neighborhood / area", "address"], 7);
+        var cResStatus = idxOf(["reservation status"], 8);
+        var cNotes = idxOf(["activity notes", "notes"], 9);
+        var cConstraints = idxOf(["scheduling constraints"], 10);
+        var cAppId = idxOf(["app id"], -1);
+        var cVotes = idxOf(["votes"], -1);
+        var cComments = idxOf(["comments"], -1);
+        var cTransit = idxOf(["transit"], -1);
+        var cCoords = idxOf(["coords"], -1);
+
+        var rawItems = [];
+        for (var r = 1; r < rows.length; r++) {
+          var cells = rows[r];
+          var title = String(cells[cActivity] || "").trim();
+          if (!title) continue;
+          var parsedCoords = cCoords >= 0 ? parseCoordsCell(cells[cCoords]) : null;
+          rawItems.push({
+            id: cAppId >= 0 ? String(cells[cAppId] || "").trim() : "",
+            rowNumber: r + 1,
+            title: title,
+            sheetCategory: String(cells[cCategory] || "").trim(),
+            confirmed: String(cells[cConfirmed] || "").trim().toUpperCase() === "TRUE",
+            day: String(cells[cDay] || "").trim(),
+            timeSlot: String(cells[cTimeSlot] || "").trim(),
+            confirmedTime: String(cells[cConfirmedTime] || "").trim(),
+            blockDuration: String(cells[cBlockDur] || "").trim(),
+            address: String(cells[cAddress] || "").trim(),
+            reservationStatus: String(cells[cResStatus] || "").trim(),
+            notes: String(cells[cNotes] || "").trim(),
+            constraints: String(cells[cConstraints] || "").trim(),
+            votes: cVotes >= 0 ? cells[cVotes] : 0,
+            comments: cComments >= 0 ? cells[cComments] : [],
+            transit: cTransit >= 0 ? String(cells[cTransit] || "").trim() : "",
+            lat: parsedCoords ? parsedCoords.lat : null,
+            lng: parsedCoords ? parsedCoords.lng : null
+          });
+        }
+        return normalizeRemoteItems(rawItems);
+      }
+
+      function mergeReadOnlyLocalOverlays(remoteItems, prevItems) {
+        var prevById = {};
+        var customItems = [];
+        (prevItems || []).forEach(function (it) {
+          if (!it || !it.id) return;
+          prevById[it.id] = it;
+          if (String(it.id).indexOf("custom-") === 0) customItems.push(it);
+        });
+        var merged = remoteItems.map(function (it) {
+          var prev = prevById[it.id];
+          if (prev) {
+            if ((!it.comments || it.comments.length === 0) && Array.isArray(prev.comments) && prev.comments.length > 0) {
+              it.comments = prev.comments;
+            }
+            if (!it.votes && typeof prev.votes === "number" && prev.votes > 0) {
+              it.votes = prev.votes;
+            }
+          }
+          return it;
+        });
+        var seen = {};
+        merged.forEach(function (it) { seen[it.id] = true; });
+        customItems.forEach(function (it) {
+          if (!seen[it.id]) merged.push(it);
+        });
+        return merged;
+      }
+
+      function formatSyncTime(dt) {
+        if (!dt) return "";
+        var h = dt.getHours();
+        var m = dt.getMinutes();
+        var ap = h >= 12 ? "PM" : "AM";
+        var h12 = h % 12 || 12;
+        return h12 + ":" + (m < 10 ? "0" : "") + m + " " + ap;
+      }
+
+      function updateSyncBadge() {
+        var badge = document.getElementById("sync-badge");
+        var modeLbl = document.getElementById("sync-mode-btn-label");
+        if (modeLbl) {
+          modeLbl.textContent = state.syncUrl ? "2-Way Sync ✓" : "2-Way Sync";
+        }
+        if (!badge) return;
+        var timeSuffix = state.lastSyncedAt ? " • " + formatSyncTime(state.lastSyncedAt) : "";
+        if (state.syncStatus === "syncing") {
+          badge.textContent = "🔄 Syncing Google Sheet...";
+        } else if (state.syncStatus === "saving") {
+          badge.textContent = "☁️ Saving to Google Sheet...";
+        } else if (state.syncStatus === "two-way") {
+          badge.textContent = "☁️ 2-Way Synced" + timeSuffix;
+        } else if (state.syncStatus === "readonly") {
+          badge.textContent = "📡 Live Sheet (Read-Only)" + timeSuffix;
+        } else if (state.syncStatus === "error") {
+          badge.textContent = "⚠️ Offline • Saved Locally";
+        } else {
+          badge.textContent = "✨ Ready & Saved Locally";
+        }
+      }
+
+      function isAnyModalOpen() {
+        var mr = document.getElementById("modal-root");
+        return !!(mr && !mr.classList.contains("hidden"));
+      }
+
+      function buildAppsScriptGetUrl(baseUrl, key) {
+        var sep = baseUrl.indexOf("?") === -1 ? "?" : "&";
+        var qs = "_t=" + Date.now();
+        if (key) qs += "&key=" + encodeURIComponent(key);
+        return baseUrl + sep + qs;
+      }
+
+      function syncFromSheet(opts) {
+        var cfg = opts || {};
+        if (typeof fetch !== "function") return Promise.resolve(false);
+        var reqSeq = ++syncSeq;
+        state.syncStatus = "syncing";
+        state.syncError = "";
+        updateSyncBadge();
+
+        var useTwoWay = isValidAppsScriptUrl(state.syncUrl);
+        var fetchPromise;
+        if (useTwoWay) {
+          var getUrl = buildAppsScriptGetUrl(state.syncUrl, state.syncKey);
+          fetchPromise = fetch(getUrl, { method: "GET", cache: "no-store" })
+            .then(function (res) {
+              if (!res.ok) throw new Error("Apps Script HTTP " + res.status);
+              return res.json();
+            })
+            .then(function (data) {
+              if (!data || !data.ok || !Array.isArray(data.items)) {
+                throw new Error((data && data.error) || "Invalid Apps Script response");
+              }
+              return { mode: "two-way", items: normalizeRemoteItems(data.items) };
+            });
+        } else {
+          var csvUrl = SHEET_CSV_URL + "&_t=" + Date.now();
+          fetchPromise = fetch(csvUrl, { method: "GET", cache: "no-store" })
+            .then(function (res) {
+              if (!res.ok) throw new Error("Google Sheet HTTP " + res.status);
+              return res.text();
+            })
+            .then(function (text) {
+              return { mode: "readonly", items: parseSheetCsvToItems(text) };
+            });
+        }
+
+        return fetchPromise.then(function (result) {
+          if (reqSeq !== syncSeq) return false;
+          if (pendingWrites > 0 && !cfg.forceReplace) return false;
+          if (!result.items || result.items.length === 0) {
+            if (cfg.manual) showToast("Sheet returned no activity rows — kept local copy", true);
+            state.syncStatus = result.mode;
+            state.lastSyncedAt = new Date();
+            updateSyncBadge();
+            return false;
+          }
+
+          var nextItems = (result.mode === "readonly" && !cfg.forceReplace)
+            ? mergeReadOnlyLocalOverlays(result.items, state.items)
+            : result.items;
+
+          state.items = nextItems;
+          saveItems(state.items);
+          state.syncStatus = result.mode;
+          state.lastSyncedAt = new Date();
+          state.syncError = "";
+          updateSyncBadge();
+
+          renderApp();
+          if (isSandboxModalOpen()) renderSandboxModal();
+
+          if (cfg.manual) {
+            showToast(result.mode === "two-way" ? "☁️ Synced live with Google Sheet!" : "📡 Refreshed from Google Sheet!");
+          }
+          return true;
+        }).catch(function (err) {
+          if (reqSeq !== syncSeq) return false;
+          state.syncStatus = "error";
+          state.syncError = String(err && err.message ? err.message : err);
+          updateSyncBadge();
+          if (cfg.manual) {
+            showToast("⚠️ Sync failed: " + state.syncError, true);
+          }
+          return false;
+        });
+      }
+
+      function pushSheetMutation(payload, opts) {
+        var cfg = opts || {};
+        if (!isValidAppsScriptUrl(state.syncUrl) || typeof fetch !== "function") {
+          return Promise.resolve(false);
+        }
+
+        pendingWrites += 1;
+        state.syncStatus = "saving";
+        state.syncError = "";
+        updateSyncBadge();
+
+        var bodyObj = {};
+        for (var k in payload) {
+          if (Object.prototype.hasOwnProperty.call(payload, k)) bodyObj[k] = payload[k];
+        }
+        if (state.syncKey) bodyObj.key = state.syncKey;
+
+        return fetch(state.syncUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(bodyObj)
+        })
+          .then(function (res) {
+            if (!res.ok) throw new Error("Apps Script HTTP " + res.status);
+            return res.json();
+          })
+          .then(function (data) {
+            pendingWrites = Math.max(0, pendingWrites - 1);
+            if (!data || !data.ok) {
+              throw new Error((data && data.error) || "Write rejected by Apps Script");
+            }
+            state.syncStatus = "two-way";
+            state.lastSyncedAt = new Date();
+            state.syncError = "";
+            if (pendingWrites === 0 && Array.isArray(data.items) && data.items.length > 0) {
+              state.items = normalizeRemoteItems(data.items);
+              saveItems(state.items);
+              renderApp();
+              if (cfg.refreshEditId && isAnyModalOpen()) {
+                renderEditModal(cfg.refreshEditId);
+              } else if (isSandboxModalOpen()) {
+                renderSandboxModal();
+              }
+            }
+            updateSyncBadge();
+            return true;
+          })
+          .catch(function (err) {
+            pendingWrites = Math.max(0, pendingWrites - 1);
+            state.syncStatus = "error";
+            state.syncError = String(err && err.message ? err.message : err);
+            updateSyncBadge();
+            showToast("⚠️ Saved locally — sheet write failed: " + state.syncError, true);
+            return false;
+          });
       }
 
       function categoryBadgeStyle(cat) {
@@ -1591,6 +2212,8 @@
 
         var userLbl = document.getElementById("user-name-label");
         if (userLbl) userLbl.textContent = state.userName;
+
+        updateSyncBadge();
       }
 
       /* =====================================================================
@@ -1627,6 +2250,9 @@
                             : 'background:#FEF3C7; color:#92400E; border:1px solid #FCD34D;') +
                         '">' + (item.confirmed ? "✅ Confirmed" : "✨ Flexible") + '</button>' +
                         '<span class="badge" style="' + categoryBadgeStyle(item.category) + '">' + esc(item.category) + '</span>' +
+                        (item.reservationStatus && !/^not\s+needed$/i.test(item.reservationStatus)
+                          ? '<span class="badge" style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE;">🎫 ' + esc(item.reservationStatus) + '</span>'
+                          : '') +
                       '</div>' +
                       '<h3 class="stop-title">' + esc(item.title) + '</h3>' +
                       '<p class="stop-addr">📍 ' + esc(item.address) + '</p>' +
@@ -3160,16 +3786,86 @@
 
       function renderResetModal() {
         var html =
-          '<div class="modal-header" data-modal="sandbox">' +
-            '<h3>🎄 Reset to Baseline?</h3>' +
+          '<div class="modal-header" data-modal="reset">' +
+            '<h3>🎄 Reload Itinerary?</h3>' +
             '<button type="button" class="close-btn" data-action="close-modal">✕</button>' +
           '</div>' +
-          '<p style="margin:0; font-size:13px; color:#3F3F46;">This restores the full confirmed holiday itinerary (Dec 10–14) and all 10 Idea Sandbox items back to the baseline plan.</p>' +
+          '<p style="margin:0; font-size:13px; color:#3F3F46;">This clears your local browser cache and reloads the latest itinerary from the live Google Sheet (or offline baseline if offline). It never deletes rows from the shared Google Sheet.</p>' +
           '<div style="display:flex; justify-content:flex-end; gap:8px;">' +
             '<button type="button" class="btn-pill btn-forest" data-action="close-modal">Cancel</button>' +
-            '<button type="button" class="btn-pill btn-cranberry" data-action="confirm-reset">Yes, Reset to Baseline</button>' +
+            '<button type="button" class="btn-pill btn-cranberry" data-action="confirm-reset">↻ Reload Fresh Copy</button>' +
           '</div>';
         openModal(html, false);
+      }
+
+      function renderSyncModal() {
+        var isTwoWay = isValidAppsScriptUrl(state.syncUrl);
+        var statusBg = isTwoWay ? "#DCFCE7" : "#FEF3C7";
+        var statusFg = isTwoWay ? "#143628" : "#92400E";
+        var statusTitle = isTwoWay ? "☁️ Two-Way Sync Connected" : "📡 Live Read-Only Mode";
+        var statusDesc = isTwoWay
+          ? "Reads and writes (adds, edits, moves, votes, comments, deletes) sync directly with your Google Sheet."
+          : "The app reads live updates from your public Google Sheet. Paste your deployed Apps Script Web App URL below to enable two-way writes.";
+
+        var html =
+          '<div class="modal-header" data-modal="sync">' +
+            '<div>' +
+              '<h3>☁️ Google Sheet Sync</h3>' +
+              '<div style="font-size:12px; color:#52525B;">Connect your Apps Script Web App for live 2-way editing</div>' +
+            '</div>' +
+            '<button type="button" class="close-btn" data-action="close-modal">✕</button>' +
+          '</div>' +
+
+          '<div style="background:' + statusBg + '; color:' + statusFg + '; border-radius:12px; padding:10px 12px; font-size:12px; display:flex; flex-direction:column; gap:6px;">' +
+            '<strong>' + statusTitle + (state.lastSyncedAt ? ' • Last synced ' + esc(formatSyncTime(state.lastSyncedAt)) : '') + '</strong>' +
+            '<span>' + statusDesc + '</span>' +
+            (state.syncError ? '<span style="color:#B91C1C; font-weight:700;">Last error: ' + esc(state.syncError) + '</span>' : '') +
+            '<div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:2px;">' +
+              '<button type="button" class="mini-btn primary" data-action="sync-now">🔄 Sync Now</button>' +
+              '<a class="mini-btn" href="' + esc(SHEET_EDIT_URL) + '" target="_blank" rel="noopener noreferrer">Open Google Sheet ↗</a>' +
+            '</div>' +
+          '</div>' +
+
+          '<form id="sync-config-form" style="display:flex; flex-direction:column; gap:12px;">' +
+            '<div>' +
+              '<label class="field-label">Apps Script Web App URL (for 2-Way Sync)</label>' +
+              '<input class="field-input" type="url" name="syncUrl" value="' + esc(state.syncUrl) + '" placeholder="https://script.google.com/macros/s/.../exec" />' +
+            '</div>' +
+            '<div>' +
+              '<label class="field-label">Optional Sync Key (only if SYNC_KEY is set in Apps Script)</label>' +
+              '<input class="field-input" type="password" name="syncKey" value="' + esc(state.syncKey) + '" placeholder="Leave blank if unset" autocomplete="off" />' +
+            '</div>' +
+            '<div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">' +
+              (isTwoWay
+                ? '<button type="button" class="mini-btn" style="color:#B91C1C; border-color:#FCA5A5;" data-action="clear-sync-url">Switch to Read-Only</button>'
+                : '<span style="font-size:11px; color:#52525B;">Tip: Deploy <code>apps-script/Code.gs</code> as a Web App</span>') +
+              '<div style="display:flex; gap:8px;">' +
+                '<button type="button" class="btn-pill btn-forest" data-action="close-modal">Close</button>' +
+                '<button type="submit" class="btn-pill btn-cranberry">Test &amp; Save</button>' +
+              '</div>' +
+            '</div>' +
+          '</form>';
+
+        openModal(html, false);
+      }
+
+      function buildShareUrl() {
+        var raw = (window.location && window.location.href) ? String(window.location.href) : "";
+        if (!isValidAppsScriptUrl(state.syncUrl) || state.syncUrl === DEFAULT_APPS_SCRIPT_URL) {
+          return raw;
+        }
+        var hashIdx = raw.indexOf("#");
+        var base = hashIdx === -1 ? raw : raw.slice(0, hashIdx);
+        var hash = hashIdx === -1 ? "" : raw.slice(hashIdx);
+        var qIdx = base.indexOf("?");
+        var pathPart = qIdx === -1 ? base : base.slice(0, qIdx);
+        var params = parseQueryParams();
+        params.syncUrl = state.syncUrl;
+        delete params.syncKey;
+        var qs = Object.keys(params).map(function (k) {
+          return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]);
+        }).join("&");
+        return pathPart + (qs ? "?" + qs : "") + hash;
       }
 
       /* =====================================================================
@@ -3181,6 +3877,9 @@
           if (modalRoot && !modalRoot.classList.contains("hidden")) {
             closeModal();
           }
+        } else if ((e.key === "Enter" || e.key === " ") && e.target && e.target.id === "sync-badge") {
+          e.preventDefault();
+          renderSyncModal();
         }
       });
 
@@ -3258,6 +3957,20 @@
             } else if (state.activeTab === "allmap") {
               focusLiveMapPin("all", pin);
             }
+          } else if (action === "sync-now") {
+            syncFromSheet({ manual: true });
+          } else if (action === "open-sync-modal") {
+            renderSyncModal();
+          } else if (action === "clear-sync-url") {
+            state.syncUrl = isValidAppsScriptUrl(DEFAULT_APPS_SCRIPT_URL) ? DEFAULT_APPS_SCRIPT_URL.trim() : "";
+            state.syncKey = "";
+            try {
+              localStorage.removeItem(SYNC_URL_KEY);
+              localStorage.removeItem(SYNC_KEY_STORAGE);
+            } catch (err) {}
+            closeModal();
+            updateSyncBadge();
+            syncFromSheet({ manual: true });
           } else if (action === "toggle-confirmed") {
             var cid = target.getAttribute("data-id");
             var cItem = state.items.filter(function (i) { return i.id === cid; })[0];
@@ -3266,24 +3979,36 @@
               saveItems(state.items);
               renderApp();
               showToast(cItem.confirmed ? "✅ Marked Confirmed!" : "✨ Switched to Flexible");
+              pushSheetMutation({ action: "upsert", item: cItem, prevTitle: cItem.title });
             }
           } else if (action === "upvote") {
             var vid = target.getAttribute("data-id");
             var vItem = state.items.filter(function (i) { return i.id === vid; })[0];
             if (vItem) {
+              var voteDelta = 1;
               if (state.votedIds[vid]) {
                 delete state.votedIds[vid];
                 vItem.votes = Math.max(0, (vItem.votes || 1) - 1);
+                voteDelta = -1;
               } else {
                 state.votedIds[vid] = true;
                 vItem.votes = (vItem.votes || 0) + 1;
+                voteDelta = 1;
               }
+              saveVotedIds(state.votedIds);
               saveItems(state.items);
-              if (!document.getElementById("modal-root").classList.contains("hidden")) {
+              if (isSandboxModalOpen()) {
                 renderSandboxModal();
               } else {
                 renderApp();
               }
+              pushSheetMutation({
+                action: "vote",
+                id: vItem.id,
+                rowNumber: vItem.rowNumber,
+                prevTitle: vItem.title,
+                delta: voteDelta
+              });
             }
           } else if (action === "open-sandbox") {
             state.selectedPinId = null;
@@ -3329,11 +4054,20 @@
             renderEditModal(target.getAttribute("data-id"));
           } else if (action === "delete-item") {
             var delId = target.getAttribute("data-id");
+            var delItem = state.items.filter(function (i) { return i.id === delId; })[0];
             state.items = state.items.filter(function (i) { return i.id !== delId; });
             saveItems(state.items);
             closeModal();
             renderApp();
             showToast("Removed item");
+            if (delItem) {
+              pushSheetMutation({
+                action: "delete",
+                id: delItem.id,
+                rowNumber: delItem.rowNumber,
+                prevTitle: delItem.title
+              });
+            }
           } else if (action === "open-name-modal") {
             renderNameModal();
           } else if (action === "open-reset-modal") {
@@ -3341,10 +4075,15 @@
           } else if (action === "confirm-reset") {
             state.items = cloneBaseline();
             state.votedIds = {};
+            saveVotedIds(state.votedIds);
             saveItems(state.items);
             closeModal();
             renderApp();
-            showToast("🎄 Restored baseline itinerary!");
+            if (typeof fetch === "function") {
+              syncFromSheet({ manual: true, forceReplace: true });
+            } else {
+              showToast("🎄 Restored baseline itinerary!");
+            }
           } else if (action === "toggle-snow") {
             state.snowOn = !state.snowOn;
             var sLbl = document.getElementById("snow-status-label");
@@ -3352,14 +4091,28 @@
             var cvs = document.getElementById("snow-canvas");
             if (cvs) cvs.style.display = state.snowOn ? "block" : "none";
           } else if (action === "share-link") {
-            var url = window.location.href;
-            var ta = document.createElement("textarea");
-            ta.value = url;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand("copy");
-            document.body.removeChild(ta);
-            showToast("🎁 Trip URL copied to clipboard!");
+            var url = buildShareUrl();
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+              navigator.clipboard.writeText(url).then(function () {
+                showToast("🎁 Trip URL copied to clipboard!");
+              }).catch(function () {
+                var ta = document.createElement("textarea");
+                ta.value = url;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand("copy");
+                document.body.removeChild(ta);
+                showToast("🎁 Trip URL copied to clipboard!");
+              });
+            } else {
+              var ta = document.createElement("textarea");
+              ta.value = url;
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand("copy");
+              document.body.removeChild(ta);
+              showToast("🎁 Trip URL copied to clipboard!");
+            }
           }
         } catch (err) {
           console.error("Action handler error:", err);
@@ -3388,6 +4141,7 @@
             saveItems(state.items);
             renderApp();
             showToast("Moved to " + (newDay === "SANDBOX" ? "Idea Sandbox 🎁" : DAY_META[newDay].label + " 🎄"));
+            pushSheetMutation({ action: "upsert", item: item, prevTitle: item.title });
           }
         } else if (action === "promote-sandbox") {
           var sId = el.getAttribute("data-id");
@@ -3402,6 +4156,7 @@
             renderSandboxModal();
             renderApp();
             showToast("🎄 Promoted \"" + sItem.title + "\" to " + DAY_META[targetDay].label + "!");
+            pushSheetMutation({ action: "upsert", item: sItem, prevTitle: sItem.title });
           }
         }
       });
@@ -3419,9 +4174,9 @@
           var day = String(fd.get("day") || "SANDBOX");
           var address = String(fd.get("address") || "").trim() || "New York, NY";
           var time = String(fd.get("time") || "").trim() || "Afternoon";
-          var coords = inferCoords(title + " " + address);
+          var coords = resolveCoordsForItem(title, address, null, null);
 
-          state.items.push({
+          var newItem = {
             id: "custom-" + Date.now(),
             day: day,
             time: time,
@@ -3432,16 +4187,18 @@
             address: address,
             lat: coords.lat,
             lng: coords.lng,
-            coordsInferred: true,
+            coordsInferred: coords.coordsInferred,
             transit: String(fd.get("transit") || "").trim(),
             notes: String(fd.get("notes") || "").trim(),
             votes: 1,
             comments: []
-          });
+          };
+          state.items.push(newItem);
           saveItems(state.items);
           closeModal();
           renderApp();
           showToast("🎄 Added \"" + title + "\"!");
+          pushSheetMutation({ action: "upsert", item: newItem });
         } else if (form.id === "edit-stop-form") {
           e.preventDefault();
           var editId = form.getAttribute("data-id");
@@ -3449,6 +4206,7 @@
           if (!target) return;
           var efd = new FormData(form);
           var prevAddr = target.address;
+          var prevTitle = target.title;
           target.title = String(efd.get("title") || target.title).trim();
           target.day = String(efd.get("day") || target.day);
           target.time = String(efd.get("time") || target.time).trim();
@@ -3459,16 +4217,17 @@
           target.transit = String(efd.get("transit") || "").trim();
           target.notes = String(efd.get("notes") || "").trim();
           if (target.address !== prevAddr) {
-            var updatedCoords = inferCoords(target.title + " " + target.address);
+            var updatedCoords = resolveCoordsForItem(target.title, target.address, null, null);
             target.lat = updatedCoords.lat;
             target.lng = updatedCoords.lng;
-            target.coordsInferred = true;
+            target.coordsInferred = updatedCoords.coordsInferred;
           }
 
           saveItems(state.items);
           closeModal();
           renderApp();
           showToast("✅ Saved updates to \"" + target.title + "\"");
+          pushSheetMutation({ action: "upsert", item: target, prevTitle: prevTitle });
         } else if (form.id === "add-comment-form") {
           e.preventDefault();
           var cid = form.getAttribute("data-id");
@@ -3482,6 +4241,78 @@
           saveItems(state.items);
           renderEditModal(cid);
           renderApp();
+          pushSheetMutation({
+            action: "comment",
+            id: cItem.id,
+            rowNumber: cItem.rowNumber,
+            prevTitle: cItem.title,
+            author: state.userName,
+            text: txt
+          }, { refreshEditId: cid });
+        } else if (form.id === "sync-config-form") {
+          e.preventDefault();
+          var sfd = new FormData(form);
+          var candidateUrl = String(sfd.get("syncUrl") || "").trim();
+          var candidateKey = String(sfd.get("syncKey") || "").trim();
+          if (!candidateUrl) {
+            state.syncUrl = isValidAppsScriptUrl(DEFAULT_APPS_SCRIPT_URL) ? DEFAULT_APPS_SCRIPT_URL.trim() : "";
+            state.syncKey = "";
+            try {
+              localStorage.removeItem(SYNC_URL_KEY);
+              localStorage.removeItem(SYNC_KEY_STORAGE);
+            } catch (err) {}
+            closeModal();
+            updateSyncBadge();
+            syncFromSheet({ manual: true });
+            return;
+          }
+          if (!isValidAppsScriptUrl(candidateUrl)) {
+            showToast("⚠️ Use your Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec)", true);
+            return;
+          }
+          if (typeof fetch !== "function") {
+            state.syncUrl = candidateUrl;
+            state.syncKey = candidateKey;
+            try {
+              localStorage.setItem(SYNC_URL_KEY, candidateUrl);
+              if (candidateKey) localStorage.setItem(SYNC_KEY_STORAGE, candidateKey);
+              else localStorage.removeItem(SYNC_KEY_STORAGE);
+            } catch (err) {}
+            closeModal();
+            updateSyncBadge();
+            return;
+          }
+          showToast("☁️ Testing Apps Script connection...");
+          fetch(buildAppsScriptGetUrl(candidateUrl, candidateKey), { method: "GET", cache: "no-store" })
+            .then(function (res) {
+              if (!res.ok) throw new Error("HTTP " + res.status);
+              return res.json();
+            })
+            .then(function (data) {
+              if (!data || !data.ok || !Array.isArray(data.items)) {
+                throw new Error((data && data.error) || "Unexpected response from Apps Script");
+              }
+              state.syncUrl = candidateUrl;
+              state.syncKey = candidateKey;
+              try {
+                localStorage.setItem(SYNC_URL_KEY, candidateUrl);
+                if (candidateKey) localStorage.setItem(SYNC_KEY_STORAGE, candidateKey);
+                else localStorage.removeItem(SYNC_KEY_STORAGE);
+              } catch (err) {}
+              if (data.items.length > 0) {
+                state.items = normalizeRemoteItems(data.items);
+                saveItems(state.items);
+              }
+              state.syncStatus = "two-way";
+              state.lastSyncedAt = new Date();
+              state.syncError = "";
+              closeModal();
+              renderApp();
+              showToast("☁️ Connected! Two-way Google Sheet sync is live.");
+            })
+            .catch(function (err) {
+              showToast("⚠️ Could not connect: " + String(err && err.message ? err.message : err), true);
+            });
         } else if (form.id === "name-form") {
           e.preventDefault();
           var nfd = new FormData(form);
@@ -3546,11 +4377,22 @@
       }
 
       /* =====================================================================
-         14. BOOT IMMEDIATELY ON DOM READY
+         14. BOOT IMMEDIATELY ON DOM READY + LIVE SHEET SYNC
          ===================================================================== */
       renderApp();
       initSnow();
       ensureLeafletLoaded();
+      syncFromSheet({ manual: false });
+
+      if (window && typeof window.addEventListener === "function") {
+        window.addEventListener("focus", function () {
+          if (typeof fetch !== "function" || isAnyModalOpen() || pendingWrites > 0) return;
+          var elapsed = state.lastSyncedAt ? (Date.now() - state.lastSyncedAt.getTime()) : Infinity;
+          if (elapsed >= 30000) {
+            syncFromSheet({ manual: false });
+          }
+        });
+      }
     })();
   </script>
 </body>
