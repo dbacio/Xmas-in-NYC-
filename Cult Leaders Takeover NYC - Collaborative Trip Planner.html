@@ -1,0 +1,3246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎄 Cult Leaders Takeover NYC — Holiday Itinerary & Maps (Dec 10–14, 2026)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Playfair Display -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;1,600&display=swap" rel="stylesheet">
+  <!-- Leaflet CSS & JS for Interactive NYC Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+          colors: {
+            cream: '#FDFBF7',
+            parchment: '#FFFDF9',
+            evergreen: '#143628',
+            cranberry: '#B91C1C',
+            tinsel: '#D97706',
+            ink: '#18181B',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #FDFBF7;
+      background-image: radial-gradient(#E6DEC8 0.75px, transparent 0.75px);
+      background-size: 20px 20px;
+      color: #18181B;
+    }
+    /* Vintage Candy-Cane Border Accent */
+    .candy-cane-bar {
+      height: 6px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #B91C1C,
+        #B91C1C 10px,
+        #FFFDF9 10px,
+        #FFFDF9 20px,
+        #143628 20px,
+        #143628 30px,
+        #FFFDF9 30px,
+        #FFFDF9 40px
+      );
+    }
+    /* Twinkling Fairy Lights */
+    @keyframes twinkle {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.88); }
+    }
+    .fairy-bulb {
+      animation: twinkle 2.2s infinite ease-in-out;
+    }
+    .fairy-bulb:nth-child(2n) { animation-delay: 0.6s; }
+    .fairy-bulb:nth-child(3n) { animation-delay: 1.2s; }
+    .fairy-bulb:nth-child(4n) { animation-delay: 1.7s; }
+
+    /* Snowfall Canvas */
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    /* Hide scrollbars on horizontal pill bars while keeping swipe */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F3ECE0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #C7B99E;
+      border-radius: 9999px;
+    }
+    .nyc-map-box {
+      height: 410px;
+      min-height: 270px;
+      width: 100%;
+      z-index: 10;
+    }
+    @media (max-width: 768px) {
+      .nyc-map-box {
+        height: 38vh;
+        min-height: 270px;
+        max-height: 340px;
+      }
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 16px;
+      border: 2px solid #143628;
+      box-shadow: 0 12px 28px -6px rgba(20, 54, 40, 0.25);
+      padding: 2px;
+      background: #FFFDF9;
+    }
+    .leaflet-popup-content {
+      margin: 12px 14px;
+      font-family: 'Inter', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-[#FDFBF7] text-[#18181B] font-sans antialiased selection:bg-amber-200 selection:text-zinc-900 pb-24">
+
+  <!-- Optional Gentle Snowfall Overlay -->
+  <canvas id="snow-canvas"></canvas>
+
+  <!-- Toast Notification Banner -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 sm:left-auto sm:right-5 sm:translate-x-0 z-50 flex flex-col gap-2 pointer-events-none w-[92vw] sm:w-auto max-w-sm"></div>
+
+  <!-- Top Navigation Header with Festive Candy-Cane Trim & Twinkling Lights -->
+  <header class="bg-[#143628] text-[#FFFDF9] sticky top-0 z-30 shadow-md">
+    <div class="candy-cane-bar"></div>
+    <!-- Subtle Twinkling Fairy Lights Wire -->
+    <div class="bg-[#0E271D] border-b border-emerald-900/80 py-1 px-2 overflow-hidden flex items-center justify-around select-none" aria-hidden="true">
+      <span class="fairy-bulb w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_#EF4444]"></span>
+      <span class="fairy-bulb w-2 h-2 rounded-full bg-amber-300 shadow-[0_0_8px_#FCD34D]"></span>
+      <span class="fairy-bulb w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34D399]"></span>
+      <span class="fairy-bulb w-2 h-2 rounded-full bg-rose-400 shadow-[0_0_8px_#FB7185]"></span>
+      <span class="fairy-bulb w-2 h-2 rounded-full bg-amber-300 shadow-[0_0_8px_#FCD34D]"></span>
+      <span class="fairy-bulb w-2 h-2 rounded-full bg-sky-300 shadow-[0_0_8px_#7DD3FC]"></span>
+      <span class="fairy-bulb w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_#EF4444]"></span>
+      <span class="fairy-bulb w-2 h-2 rounded-full bg-amber-300 shadow-[0_0_8px_#FCD34D]"></span>
+      <span class="fairy-bulb w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34D399]"></span>
+      <span class="fairy-bulb w-2 h-2 rounded-full bg-rose-400 shadow-[0_0_8px_#FB7185]"></span>
+      <span class="fairy-bulb w-2 h-2 rounded-full bg-amber-300 shadow-[0_0_8px_#FCD34D]"></span>
+      <span class="fairy-bulb w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_#EF4444]"></span>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Brand & Holiday Postcard Title -->
+        <div class="flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-2xl bg-[#B91C1C] text-[#FFFDF9] flex flex-col items-center justify-center font-serif font-bold shadow-sm shrink-0 border-2 border-amber-300/80">
+              <span class="text-base leading-none">🎄</span>
+              <span class="text-[9px] tracking-widest uppercase font-sans font-extrabold text-amber-200 mt-0.5">NYC</span>
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <h1 class="font-serif text-lg sm:text-2xl font-extrabold tracking-tight text-[#FFFDF9] truncate">
+                  Cult Leaders Takeover NYC
+                </h1>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400 text-[#143628] shadow-2xs shrink-0">
+                  Dec 10–14, 2026
+                </span>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] sm:text-xs text-emerald-100/90 mt-0.5">
+                <span class="inline-flex items-center gap-1 font-medium truncate">
+                  <span>🏨</span> Moxy NYC LES (145 Bowery)
+                </span>
+                <span class="text-emerald-600">•</span>
+                <span id="live-sync-status" class="inline-flex items-center gap-1.5 text-amber-300 font-semibold">
+                  <span class="w-2 h-2 rounded-full bg-amber-300"></span> Local Mode
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mobile Snow Toggle Pill -->
+          <button onclick="toggleSnowfall()" id="snow-toggle-mobile" class="lg:hidden min-h-[40px] px-3 rounded-xl bg-emerald-900/90 hover:bg-emerald-800 border border-emerald-700 text-xs font-bold text-amber-200 flex items-center gap-1 shrink-0" title="Toggle Snowfall">
+            <span>❄️</span>
+            <span id="snow-label-mobile">On</span>
+          </button>
+        </div>
+
+        <!-- Mobile-Friendly Touch Action Bar (44px+ touch targets) -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <button onclick="toggleSandboxView()" id="header-sandbox-btn" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#143628] border border-amber-200 text-xs font-extrabold shadow-2xs transition shrink-0">
+            <span>🎁</span>
+            <span>Idea Sandbox</span>
+            <span id="header-sandbox-badge" class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-[#143628] text-amber-200">0</span>
+          </button>
+
+          <button onclick="openAddActivityModal(false)" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFFDF9] hover:bg-amber-50 text-[#143628] border border-amber-300 text-xs font-extrabold shadow-2xs transition shrink-0">
+            <span>➕</span>
+            <span>Add Stop</span>
+          </button>
+
+          <button onclick="openNicknameModal()" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-900/90 hover:bg-emerald-800 border border-emerald-700 text-xs font-semibold text-[#FFFDF9] transition shrink-0">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span class="text-emerald-200">You:</span>
+            <span id="current-user-display" class="font-bold text-amber-200">Set Name</span>
+          </button>
+
+          <button onclick="toggleSnowfall()" id="snow-toggle-desktop" class="hidden lg:inline-flex min-h-[44px] items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-900/90 hover:bg-emerald-800 border border-emerald-700 text-xs font-bold text-amber-200 transition shrink-0">
+            <span>❄️</span>
+            <span id="snow-label-desktop">Snow: On</span>
+          </button>
+
+          <button onclick="openResetConfirmModal()" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-950/80 hover:bg-red-900/80 text-emerald-200 hover:text-white border border-emerald-800 text-xs font-semibold transition shrink-0" title="Reset shared board to the original baseline itinerary">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Reset to Baseline</span>
+          </button>
+
+          <button onclick="copyShareLink()" class="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#B91C1C] hover:bg-red-700 text-white font-extrabold text-xs border border-amber-300/70 shadow-sm transition active:scale-95 shrink-0">
+            <span>🎁</span>
+            <span>Share Trip Link</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 space-y-5">
+
+    <!-- Holiday Postcard Quick Summary Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+      <div class="bg-[#FFFDF9] rounded-2xl border-2 border-[#E6DEC8] p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-[#143628] text-amber-300 flex items-center justify-center text-lg shrink-0">
+          🏨
+        </div>
+        <div class="min-w-0">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#B91C1C]">Home Base</p>
+          <p class="text-xs sm:text-sm font-extrabold text-zinc-900 truncate">Moxy NYC LES</p>
+          <p class="text-[11px] text-zinc-500 truncate">145 Bowery, NY 10002</p>
+        </div>
+      </div>
+
+      <div class="bg-[#FFFDF9] rounded-2xl border-2 border-[#E6DEC8] p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-[#B91C1C] text-amber-200 flex items-center justify-center text-lg shrink-0">
+          🎄
+        </div>
+        <div class="min-w-0">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#143628]">Holiday Dates</p>
+          <p class="text-xs sm:text-sm font-extrabold text-zinc-900">Dec 10 – 14, 2026</p>
+          <p class="text-[11px] text-zinc-500 truncate">Thu Night → Mon PM</p>
+        </div>
+      </div>
+
+      <div class="bg-[#FFFDF9] rounded-2xl border-2 border-[#E6DEC8] p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 flex items-center justify-center text-lg shrink-0">
+          🥂
+        </div>
+        <div class="min-w-0">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">Schedule</p>
+          <p id="summary-counts" class="text-xs sm:text-sm font-extrabold text-zinc-900 truncate">0 Confirmed • 0 Flex</p>
+          <p class="text-[11px] text-zinc-500 truncate">Confirmed & Flex</p>
+        </div>
+      </div>
+
+      <button onclick="switchMainTab('sandbox')" class="bg-[#FFFDF9] hover:bg-amber-50/80 text-left rounded-2xl border-2 border-dashed border-amber-400 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 transition">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center text-lg shrink-0">
+          🎁
+        </div>
+        <div class="min-w-0">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">Idea Sandbox</p>
+          <p id="summary-sandbox-count" class="text-xs sm:text-sm font-extrabold text-zinc-900 truncate">0 Ideas</p>
+          <p class="text-[11px] text-[#B91C1C] font-semibold truncate">Tap to browse & promote →</p>
+        </div>
+      </button>
+    </section>
+
+    <!-- Mobile-First View Navigation Tabs (4 Core Views ONLY, 44px+ Touch Targets) -->
+    <section class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b-2 border-[#E6DEC8] pb-3">
+      <div class="grid grid-cols-4 sm:flex sm:items-center gap-1.5 p-1.5 rounded-2xl bg-[#EFE8D8] border border-[#DFD5BE]">
+        <button onclick="switchMainTab('schedule')" id="nav-tab-schedule" class="min-h-[44px] px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-sm font-extrabold transition flex items-center justify-center gap-1 sm:gap-1.5 bg-[#143628] text-[#FFFDF9] shadow-xs whitespace-nowrap">
+          <span>📅</span>
+          <span>Schedule</span>
+        </button>
+
+        <button onclick="switchMainTab('daymap')" id="nav-tab-daymap" class="min-h-[44px] px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-sm font-bold transition flex items-center justify-center gap-1 sm:gap-1.5 text-zinc-700 hover:text-zinc-950 whitespace-nowrap">
+          <span>🗺️</span>
+          <span>Day Map</span>
+        </button>
+
+        <button onclick="switchMainTab('map')" id="nav-tab-map" class="min-h-[44px] px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-sm font-bold transition flex items-center justify-center gap-1 sm:gap-1.5 text-zinc-700 hover:text-zinc-950 whitespace-nowrap">
+          <span>🗽</span>
+          <span>All Map</span>
+        </button>
+
+        <button onclick="switchMainTab('table')" id="nav-tab-table" class="min-h-[44px] px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-sm font-bold transition flex items-center justify-center gap-1 sm:gap-1.5 text-zinc-700 hover:text-zinc-950 whitespace-nowrap">
+          <span>📋</span>
+          <span>Table</span>
+        </button>
+      </div>
+
+      <!-- Quick Filter Controls (Hidden in Sandbox view) -->
+      <div id="schedule-filter-controls" class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <div class="inline-flex rounded-xl bg-[#FFFDF9] border border-[#DFD5BE] p-1 shadow-2xs shrink-0">
+          <button onclick="setConfirmedFilter('ALL')" id="conf-filter-all" class="min-h-[36px] px-3 py-1 rounded-lg text-xs font-extrabold bg-[#143628] text-white transition">
+            Show All
+          </button>
+          <button onclick="setConfirmedFilter('CONFIRMED')" id="conf-filter-only" class="min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold text-zinc-600 hover:text-zinc-900 transition">
+            Confirmed Only
+          </button>
+        </div>
+
+        <select id="global-category-filter" onchange="renderCurrentView()" class="min-h-[42px] px-3 py-1.5 text-xs font-bold rounded-xl border border-[#DFD5BE] bg-[#FFFDF9] text-zinc-800 focus:outline-none focus:ring-2 focus:ring-[#143628] shrink-0">
+          <option value="ALL">All Categories</option>
+          <option value="Breakfast">Breakfast / Brunch</option>
+          <option value="Lunch">Lunch</option>
+          <option value="Dinner">Dinner</option>
+          <option value="Cocktails">Cocktails</option>
+          <option value="Sightseeing">Sightseeing</option>
+          <option value="Shopping">Shopping</option>
+          <option value="Entertainment">Entertainment</option>
+          <option value="Free time">Free time</option>
+          <option value="Travel/logistics">Travel/logistics</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Day Selector Pills (Shared across Schedule & All-Trip Map views) -->
+    <section id="day-pills-bar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+      <button onclick="selectDayFilter('ALL')" data-day="ALL" class="day-pill min-h-[42px] px-4 py-2 rounded-xl text-xs font-extrabold bg-[#143628] text-white shadow-xs whitespace-nowrap transition shrink-0">
+        🎄 All Days
+      </button>
+      <button onclick="selectDayFilter('12/10/2026')" data-day="12/10/2026" class="day-pill min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#FFFDF9] border border-[#DFD5BE] text-zinc-800 hover:border-[#143628] whitespace-nowrap transition flex items-center gap-1.5 shrink-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span> Thu 12/10
+      </button>
+      <button onclick="selectDayFilter('12/11/2026')" data-day="12/11/2026" class="day-pill min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#FFFDF9] border border-[#DFD5BE] text-zinc-800 hover:border-[#143628] whitespace-nowrap transition flex items-center gap-1.5 shrink-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-700"></span> Fri 12/11
+      </button>
+      <button onclick="selectDayFilter('12/12/2026')" data-day="12/12/2026" class="day-pill min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#FFFDF9] border border-[#DFD5BE] text-zinc-800 hover:border-[#143628] whitespace-nowrap transition flex items-center gap-1.5 shrink-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span> Sat 12/12
+      </button>
+      <button onclick="selectDayFilter('12/13/2026')" data-day="12/13/2026" class="day-pill min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#FFFDF9] border border-[#DFD5BE] text-zinc-800 hover:border-[#143628] whitespace-nowrap transition flex items-center gap-1.5 shrink-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-rose-700"></span> Sun 12/13
+      </button>
+      <button onclick="selectDayFilter('12/14/2026')" data-day="12/14/2026" class="day-pill min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#FFFDF9] border border-[#DFD5BE] text-zinc-800 hover:border-[#143628] whitespace-nowrap transition flex items-center gap-1.5 shrink-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span> Mon 12/14
+      </button>
+    </section>
+
+    <!-- VIEW 1: DAY-BY-DAY SCHEDULE -->
+    <div id="view-schedule" class="space-y-8"></div>
+
+    <!-- VIEW 2: DEDICATED PER-DAY INTERACTIVE MAP VIEW -->
+    <div id="view-daymap" class="hidden space-y-4">
+      <div class="bg-[#FFFDF9] rounded-2xl border-2 border-[#143628]/20 p-3 shadow-xs space-y-2.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-[#143628] flex items-center gap-1.5">
+              <span>🗺️</span> Per-Day Route & Transit Map
+            </h2>
+            <p class="text-xs text-zinc-600">Select a day below to inspect sequential stops (1, 2, 3...) starting from <strong>★ Moxy NYC LES</strong>.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
+            <span id="daymap-stop-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-950 border border-amber-300">
+              0 Stops
+            </span>
+            <a id="daymap-full-gmaps-link" href="https://www.google.com/maps/search/?api=1&query=145+Bowery+New+York+NY+10002" target="_blank" rel="noopener noreferrer" class="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#143628] hover:bg-emerald-900 text-amber-200 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-2xs transition">
+              <span>🗺️</span>
+              <span>Full Day Route in Google Maps ↗</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+          <button onclick="selectSingleMapDay('12/10/2026')" data-mapday="12/10/2026" class="single-day-pill min-h-[44px] px-4 py-2 rounded-xl text-xs font-extrabold transition whitespace-nowrap shrink-0">
+            Thu 12/10
+          </button>
+          <button onclick="selectSingleMapDay('12/11/2026')" data-mapday="12/11/2026" class="single-day-pill min-h-[44px] px-4 py-2 rounded-xl text-xs font-extrabold transition whitespace-nowrap shrink-0">
+            Fri 12/11
+          </button>
+          <button onclick="selectSingleMapDay('12/12/2026')" data-mapday="12/12/2026" class="single-day-pill min-h-[44px] px-4 py-2 rounded-xl text-xs font-extrabold transition whitespace-nowrap shrink-0">
+            Sat 12/12
+          </button>
+          <button onclick="selectSingleMapDay('12/13/2026')" data-mapday="12/13/2026" class="single-day-pill min-h-[44px] px-4 py-2 rounded-xl text-xs font-extrabold transition whitespace-nowrap shrink-0">
+            Sun 12/13
+          </button>
+          <button onclick="selectSingleMapDay('12/14/2026')" data-mapday="12/14/2026" class="single-day-pill min-h-[44px] px-4 py-2 rounded-xl text-xs font-extrabold transition whitespace-nowrap shrink-0">
+            Mon 12/14
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-[#FFFDF9] rounded-2xl border-2 border-[#E6DEC8] shadow-sm overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+          <!-- Interactive Day Map -->
+          <div class="lg:col-span-7 relative bg-zinc-100 order-1 lg:order-2 p-2 sm:p-0">
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#F7F1E3] border-b border-[#DFD5BE] text-[11px] font-bold text-zinc-700">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-4 h-4 rounded-full bg-[#B91C1C] text-amber-300 border border-amber-300 inline-flex items-center justify-center text-[10px]">★</span>
+                <span>Home Base: Moxy LES</span>
+              </span>
+              <button onclick="toggleMobileMapPan('dayMap')" id="pan-toggle-dayMap" class="min-h-[30px] px-2.5 py-1 rounded-lg bg-white border border-[#DFD5BE] text-[#143628] font-extrabold text-[11px] shadow-2xs">
+                🔓 Map Pan: Active
+              </button>
+            </div>
+            <div id="nyc-day-map" class="nyc-map-box rounded-xl sm:rounded-none"></div>
+          </div>
+
+          <!-- Sequential Stop Card Deck -->
+          <div id="daymap-stops-list" class="lg:col-span-5 max-h-[540px] overflow-y-auto divide-y divide-[#EFE8D8] border-t lg:border-t-0 lg:border-r border-[#E6DEC8] bg-[#FFFDF9] order-2 lg:order-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: ALL-TRIP OVERVIEW MAP -->
+    <div id="view-map" class="hidden space-y-4">
+      <div class="bg-[#FFFDF9] rounded-2xl border-2 border-[#E6DEC8] shadow-sm overflow-hidden">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-[#E6DEC8] bg-[#F7F1E3] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-[#143628] flex items-center gap-2">
+              <span>🗽</span> All-Trip NYC Holiday Overview Map
+            </h2>
+            <p class="text-xs text-zinc-600">All scheduled stops across Dec 10–14. Tap any pin or card for directions.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 text-[11px] font-bold text-zinc-700">
+            <span class="inline-flex items-center gap-1"><span class="w-4 h-4 rounded-full bg-[#B91C1C] text-amber-300 border border-amber-300 flex items-center justify-center text-[10px]">★</span> Home Base: Moxy LES</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span> Thu</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-700"></span> Fri</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span> Sat</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-700"></span> Sun</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span> Mon</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+          <div id="map-stops-list" class="lg:col-span-5 max-h-[540px] overflow-y-auto divide-y divide-[#EFE8D8] border-b lg:border-b-0 lg:border-r border-[#E6DEC8] bg-[#FFFDF9] order-2 lg:order-1">
+            <!-- Populated dynamically -->
+          </div>
+          <div class="lg:col-span-7 relative bg-zinc-100 order-1 lg:order-2 p-2 sm:p-0">
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#F7F1E3] border-b border-[#DFD5BE] text-[11px] font-bold text-zinc-700">
+              <span>Page Scroll Safe toggle keeps vertical swipe smooth</span>
+              <button onclick="toggleMobileMapPan('allMap')" id="pan-toggle-allMap" class="min-h-[30px] px-2.5 py-1 rounded-lg bg-white border border-[#DFD5BE] text-[#143628] font-extrabold text-[11px] shadow-2xs">
+                🔓 Map Pan: Active
+              </button>
+            </div>
+            <div id="nyc-map" class="nyc-map-box rounded-xl sm:rounded-none"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 4: SANDBOX / UNCONFIRMED IDEAS BUCKET (Opened via Top Header Button) -->
+    <div id="view-sandbox" class="hidden space-y-4">
+      <div class="bg-[#FFFDF9] rounded-2xl border-2 border-dashed border-amber-400 p-4 sm:p-5 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-amber-100 text-amber-950">
+              <span>🎁</span> Unconfirmed & Spontaneous Ideas Bucket
+            </div>
+            <h2 class="font-serif text-lg sm:text-xl font-extrabold text-[#143628]">
+              Holiday Sandbox & Backup Picks
+            </h2>
+            <p class="text-xs sm:text-sm text-zinc-600 max-w-2xl">
+              Sort by closest walking distance to your phone or Moxy LES, toggle the Sandbox Map, or tap <strong>Promote to Day →</strong> to drop any pick straight onto the schedule.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="switchMainTab('schedule')" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#EFE8D8] hover:bg-[#E4DAC3] text-zinc-800 font-extrabold text-xs transition">
+              ← Back to Schedule
+            </button>
+            <button onclick="openAddActivityModal(true)" class="min-h-[44px] px-4 py-2 rounded-xl bg-[#B91C1C] hover:bg-red-700 text-white font-extrabold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-2 transition active:scale-95">
+              <span>✨</span>
+              <span>+ Add Idea</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Proximity Sorting & Collapsible Sandbox Map Controls -->
+        <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-[#EFE8D8]">
+          <button onclick="setSandboxSortMode('votes')" id="sbx-sort-votes" class="min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#143628] text-white transition flex items-center gap-1.5">
+            <span>❤️</span>
+            <span>Top Voted</span>
+          </button>
+
+          <button onclick="sortSandboxByMyLocation()" id="sbx-sort-gps" class="min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#F4EFE4] hover:bg-amber-100 text-zinc-800 border border-[#DFD5BE] transition flex items-center gap-1.5">
+            <span>📍</span>
+            <span>Distance to Me</span>
+          </button>
+
+          <button onclick="setSandboxSortMode('hotel')" id="sbx-sort-hotel" class="min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#F4EFE4] hover:bg-amber-100 text-zinc-800 border border-[#DFD5BE] transition flex items-center gap-1.5">
+            <span>★</span>
+            <span>Distance from Hotel</span>
+          </button>
+
+          <button onclick="toggleSandboxMapPanel()" id="sbx-map-toggle-btn" class="min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 transition flex items-center gap-1.5 sm:ml-auto">
+            <span>🗺️</span>
+            <span id="sbx-map-toggle-label">Show Sandbox Map</span>
+          </button>
+        </div>
+        <div id="sandbox-location-status" class="hidden text-[11px] font-bold text-[#143628] bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl"></div>
+      </div>
+
+      <!-- Collapsible Sandbox Interactive Map -->
+      <div id="sandbox-map-container" class="hidden bg-[#FFFDF9] rounded-2xl border-2 border-[#143628]/25 shadow-sm overflow-hidden">
+        <div class="px-3.5 py-2 bg-[#F7F1E3] border-b border-[#DFD5BE] flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-zinc-700">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1">
+              <span class="w-4 h-4 rounded-full bg-[#B91C1C] text-amber-300 border border-amber-300 inline-flex items-center justify-center text-[10px]">★</span>
+              <span>Home Base: Moxy LES</span>
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <span class="w-4 h-4 rounded-full bg-[#143628] text-amber-200 inline-flex items-center justify-center text-[9px]">🎁</span>
+              <span>Sandbox Ideas</span>
+            </span>
+            <span id="sbx-gps-legend" class="hidden inline-flex items-center gap-1 text-sky-700">
+              <span class="w-3 h-3 rounded-full bg-sky-500 border-2 border-white shadow-2xs inline-block"></span>
+              <span>You</span>
+            </span>
+          </div>
+          <button onclick="toggleMobileMapPan('sandboxMap')" id="pan-toggle-sandboxMap" class="min-h-[30px] px-2.5 py-1 rounded-lg bg-white border border-[#DFD5BE] text-[#143628] font-extrabold text-[11px] shadow-2xs">
+            🔓 Map Pan: Active
+          </button>
+        </div>
+        <div class="p-2 sm:p-0 bg-zinc-100">
+          <div id="nyc-sandbox-map" class="nyc-map-box rounded-xl sm:rounded-none"></div>
+        </div>
+      </div>
+
+      <!-- Sandbox Cards Grid -->
+      <div id="sandbox-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+    <!-- VIEW 5: TABLE / SPREADSHEET VIEW -->
+    <div id="view-table" class="hidden">
+      <div class="bg-[#FFFDF9] rounded-2xl border-2 border-[#E6DEC8] shadow-sm overflow-hidden">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-[#E6DEC8] bg-[#F7F1E3] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-[#143628]">📋 Master Holiday Spreadsheet View</h2>
+            <p class="text-xs text-zinc-600">Tap any row to edit times, move between days, or toggle Confirmed status.</p>
+          </div>
+          <div class="relative min-w-[220px]">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="table-search-input" oninput="renderTableView()" placeholder="Search stops..." class="w-full min-h-[40px] pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DFD5BE] bg-white focus:outline-none focus:ring-2 focus:ring-[#143628]" />
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-[#F3ECE0] border-b border-[#DFD5BE] text-[11px] font-extrabold uppercase tracking-wider text-zinc-600">
+                <th class="py-3 px-3.5">Status</th>
+                <th class="py-3 px-3.5">Day</th>
+                <th class="py-3 px-3.5">Time</th>
+                <th class="py-3 px-3.5">Activity</th>
+                <th class="py-3 px-3.5">Category</th>
+                <th class="py-3 px-3.5">Address / Area</th>
+                <th class="py-3 px-3.5">Booking</th>
+                <th class="py-3 px-3.5">Notes</th>
+              </tr>
+            </thead>
+            <tbody id="spreadsheet-tbody" class="divide-y divide-[#EFE8D8] text-xs">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL 1: Set Your Name -->
+  <div id="nickname-modal" class="fixed inset-0 z-50 hidden bg-zinc-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#FFFDF9] rounded-t-3xl sm:rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-[#143628] space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-[#143628]">🎅 Your Name for Group Edits</h3>
+        <button onclick="closeNicknameModal()" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-zinc-500 hover:text-zinc-900 rounded-xl">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs sm:text-sm text-zinc-600">
+        Stamp your name on votes, Sandbox promotions, and notes so the crew knows who updated what.
+      </p>
+      <div>
+        <label class="block text-xs font-extrabold uppercase tracking-wider text-zinc-500 mb-1.5">Name / Nickname</label>
+        <input type="text" id="nickname-input" maxlength="26" placeholder="e.g., Amy, Daria, Alex, Sam..." class="w-full min-h-[46px] px-4 py-2.5 rounded-xl border-2 border-[#DFD5BE] bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#143628]" onkeydown="if(event.key==='Enter') saveNickname()" />
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closeNicknameModal()" class="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-zinc-600 hover:bg-zinc-100">Cancel</button>
+        <button onclick="saveNickname()" class="min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#143628] text-white hover:bg-emerald-900 transition">Save Name</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Reset Confirmation -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden bg-zinc-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#FFFDF9] rounded-t-3xl sm:rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-[#B91C1C] space-y-4">
+      <div class="flex items-center gap-3 text-[#B91C1C]">
+        <div class="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center shrink-0 text-lg">
+          🎄
+        </div>
+        <h3 class="text-lg font-extrabold text-zinc-900">Reset to Baseline?</h3>
+      </div>
+      <p class="text-xs sm:text-sm text-zinc-600 leading-relaxed">
+        This resets the shared board back to the original confirmed holiday itinerary baseline and reloads the default Idea Sandbox list for everyone.
+      </p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closeResetConfirmModal()" class="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-zinc-600 hover:bg-zinc-100">Cancel</button>
+        <button onclick="confirmResetToSheet()" class="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#B91C1C] text-white hover:bg-red-700 transition">Yes, Reset to Baseline</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Add New Stop or Sandbox Idea -->
+  <div id="add-activity-modal" class="fixed inset-0 z-50 hidden bg-zinc-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+    <div class="bg-[#FFFDF9] rounded-t-3xl sm:rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border-2 border-[#143628] my-0 sm:my-8 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-[#E6DEC8] pb-3">
+        <div>
+          <h3 id="add-modal-title" class="text-lg font-extrabold text-[#143628]">➕ Add Stop or Idea</h3>
+          <p class="text-xs text-zinc-500">Updates immediately and syncs with the group.</p>
+        </div>
+        <button onclick="closeAddActivityModal()" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-zinc-500 hover:text-zinc-900 rounded-xl">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="add-activity-form" onsubmit="submitNewActivity(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-extrabold text-zinc-700 mb-1">Activity / Venue Name *</label>
+          <input type="text" id="new-activity-name" required placeholder="e.g., Double Chicken Please, Rolf's, Tenement Museum..." class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#143628]" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold text-zinc-700 mb-1">Where should it go?</label>
+            <select id="new-activity-day" class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm font-bold">
+              <option value="(unscheduled)">🎁 Sandbox Ideas Bucket</option>
+              <option value="12/10/2026">Thu 12/10/2026</option>
+              <option value="12/11/2026">Fri 12/11/2026</option>
+              <option value="12/12/2026">Sat 12/12/2026</option>
+              <option value="12/13/2026">Sun 12/13/2026</option>
+              <option value="12/14/2026">Mon 12/14/2026</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-zinc-700 mb-1">Category</label>
+            <select id="new-activity-category" class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm font-semibold">
+              <option value="Cocktails">Cocktails</option>
+              <option value="Dinner">Dinner</option>
+              <option value="Breakfast">Breakfast</option>
+              <option value="Lunch">Lunch</option>
+              <option value="Sightseeing">Sightseeing</option>
+              <option value="Shopping">Shopping</option>
+              <option value="Entertainment">Entertainment</option>
+              <option value="Free time">Free time</option>
+              <option value="Travel/logistics">Travel/logistics</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold text-zinc-700 mb-1">Status</label>
+            <select id="new-activity-confirmed" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm font-semibold">
+              <option value="false" selected>Flexible / Idea</option>
+              <option value="true">Confirmed</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-zinc-700 mb-1">Time / Slot</label>
+            <input type="text" id="new-activity-time" placeholder="e.g., 7:30 PM or Late Night" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-zinc-700 mb-1">Duration</label>
+            <input type="text" id="new-activity-duration" value="2 hrs" placeholder="e.g., 2 hrs" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold text-zinc-700 mb-1">Street Address / Neighborhood</label>
+            <input type="text" id="new-activity-address" placeholder="e.g., 115 Allen St, New York, NY" class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-zinc-700 mb-1">Booking Info</label>
+            <input type="text" id="new-activity-status" value="Not booked" placeholder="e.g., Booked, Walk-ins, Resy 7d" class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-extrabold text-zinc-700 mb-1">Transit / Vibe Notes</label>
+          <textarea id="new-activity-notes" rows="2" placeholder="Nearest subway stop, vibe, reservation window..." class="w-full px-3.5 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-[#E6DEC8]">
+          <button type="button" onclick="closeAddActivityModal()" class="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-zinc-600 hover:bg-zinc-100">Cancel</button>
+          <button type="submit" class="min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#143628] text-white hover:bg-emerald-900 transition">Save to Trip</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Promote Sandbox Idea to Schedule Day Modal -->
+  <div id="promote-modal" class="fixed inset-0 z-50 hidden bg-zinc-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="promote-modal-body" class="bg-[#FFFDF9] rounded-t-3xl sm:rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-[#143628] space-y-4">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- MODAL 5: Edit / Details / Comments Drawer Modal -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden bg-zinc-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+    <div id="detail-modal-body" class="bg-[#FFFDF9] rounded-t-3xl sm:rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border-2 border-[#143628] my-0 sm:my-8 space-y-5 max-h-[92vh] overflow-y-auto">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- Firebase & Application Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getDocs, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. COMPLETE BASELINE ITINERARY & IDEA SANDBOX (RENDERS IMMEDIATELY)
+    // =========================================================================
+    const SCHEMA_VERSION = "v4_instant_holiday_dec2026";
+    const LOCAL_CACHE_KEY = "cult_leaders_nyc_2026_cache_v4";
+
+    const HOME_BASE = {
+      name: "Moxy NYC Lower East Side (Home Base)",
+      address: "145 Bowery, New York, NY 10002",
+      lat: 40.7191,
+      lng: -73.9942
+    };
+
+    const INITIAL_ACTIVITIES = [
+      // THURSDAY, DEC 10
+      {
+        id: "thu-01",
+        sortOrder: 1,
+        isConfirmed: true,
+        scheduledDay: "12/10/2026",
+        confirmedTime: "10:30 PM",
+        timeSortMinutes: 22 * 60 + 30,
+        blockDuration: "1.5 hrs",
+        activity: "Arrival & Check-in at Moxy NYC Lower East Side",
+        category: "Travel/logistics",
+        address: "145 Bowery, New York, NY 10002",
+        reservationStatus: "Confirmed Hotel",
+        activityNotes: "JFK → hotel check-in. Four adults staying at Moxy NYC Lower East Side.",
+        schedulingConstraints: "Transit: Yellow cab flat rate from JFK (~45–60 min) or AirTrain to Jamaica + J/Z train to Bowery.",
+        lat: 40.7191,
+        lng: -73.9942
+      },
+      {
+        id: "thu-02",
+        sortOrder: 2,
+        isConfirmed: false,
+        scheduledDay: "12/10/2026",
+        confirmedTime: "Late Night",
+        timeSortMinutes: 23 * 60 + 45,
+        blockDuration: "1.5 hrs",
+        activity: "Casual Lower East Side / Chinatown Evening Bites & Holiday Stroll",
+        category: "Dinner",
+        address: "Doyers St & Bowery, New York, NY 10013",
+        reservationStatus: "Flexible / Walk-in",
+        activityNotes: "Late dumplings on Pell/Doyers St or nightcap around Bowery & Chinatown after dropping bags.",
+        schedulingConstraints: "Transit: 6–10 min walk south down Bowery from Moxy NYC LES.",
+        lat: 40.7145,
+        lng: -73.9981
+      },
+
+      // FRIDAY, DEC 11
+      {
+        id: "fri-01",
+        sortOrder: 3,
+        isConfirmed: true,
+        scheduledDay: "12/11/2026",
+        confirmedTime: "12:00 PM",
+        timeSortMinutes: 12 * 60,
+        blockDuration: "1.5 hrs",
+        activity: "Russ & Daughters Cafe",
+        category: "Breakfast",
+        address: "127 Orchard St, New York, NY 10002",
+        reservationStatus: "Confirmed @ 12:00 PM",
+        activityNotes: "Sit-down appetizing brunch (bagels, lox, caviar, babka French toast). Friday noon beats weekend crowds.",
+        schedulingConstraints: "Transit: 6 min walk east from Moxy LES (head down Delancey to Orchard St).",
+        lat: 40.7197,
+        lng: -73.9896
+      },
+      {
+        id: "fri-02",
+        sortOrder: 4,
+        isConfirmed: false,
+        scheduledDay: "12/11/2026",
+        confirmedTime: "Afternoon",
+        timeSortMinutes: 14 * 60,
+        blockDuration: "1.5 hrs",
+        activity: "SoHo / NoHo Holiday Stroll & Shopping",
+        category: "Shopping",
+        address: "Broadway & Crosby St, New York, NY 10012",
+        reservationStatus: "Flexible",
+        activityNotes: "Browse boutiques along Crosby, Mercer, and Bleecker decorated for Christmas before heading to East 9th St.",
+        schedulingConstraints: "Transit: 10 min walk west from Orchard St into SoHo/NoHo.",
+        lat: 40.7233,
+        lng: -73.9985
+      },
+      {
+        id: "fri-03",
+        sortOrder: 5,
+        isConfirmed: true,
+        scheduledDay: "12/11/2026",
+        confirmedTime: "4:00 PM",
+        timeSortMinutes: 16 * 60,
+        blockDuration: "2 hrs",
+        activity: "Miracle on 9th Street",
+        category: "Cocktails",
+        address: "649 E 9th St, New York, NY 10009",
+        reservationStatus: "Booked @ 4:00 PM",
+        activityNotes: "Peak Christmas kitsch cocktail pop-up inside Cabinet with wall-to-wall tinsel, Santa mugs, and holiday cheer.",
+        schedulingConstraints: "Transit: ~15 min walk northeast from NoHo through Tompkins Square Park, or 7 min cab.",
+        lat: 40.7263,
+        lng: -73.9793
+      },
+      {
+        id: "fri-04",
+        sortOrder: 6,
+        isConfirmed: true,
+        scheduledDay: "12/11/2026",
+        confirmedTime: "9:30 PM",
+        timeSortMinutes: 21 * 60 + 30,
+        blockDuration: "2.5 hrs",
+        activity: "Indienne NYC",
+        category: "Dinner",
+        address: "515 W 38th St, New York, NY 10018",
+        reservationStatus: "Booked @ 9:30 PM",
+        activityNotes: "Celebratory ~2–2.5 hr modern Indian tasting menu dinner.",
+        schedulingConstraints: "Transit: ~25 min cab cross-town/uptown from East Village, or L train to 8th Ave + A/C/E to 34 St–Penn Station.",
+        lat: 40.7574,
+        lng: -73.9983
+      },
+
+      // SATURDAY, DEC 12
+      {
+        id: "sat-01",
+        sortOrder: 7,
+        isConfirmed: false,
+        scheduledDay: "12/12/2026",
+        confirmedTime: "Afternoon",
+        timeSortMinutes: 13 * 60 + 30,
+        blockDuration: "2 hrs",
+        activity: "Afternoon Holiday Markets / Bryant Park or Chelsea Stroll",
+        category: "Shopping",
+        address: "42nd St & 6th Ave, New York, NY 10018",
+        reservationStatus: "Flexible",
+        activityNotes: "Browse Bryant Park Winter Village holiday stalls or Chelsea Market & High Line before downtown drinks.",
+        schedulingConstraints: "Transit: B/D/F/M train from Grand St (2 blocks from Moxy LES) to 42 St–Bryant Park (~14 min).",
+        lat: 40.7536,
+        lng: -73.9832
+      },
+      {
+        id: "sat-02",
+        sortOrder: 8,
+        isConfirmed: true,
+        scheduledDay: "12/12/2026",
+        confirmedTime: "4:00 PM",
+        timeSortMinutes: 16 * 60,
+        blockDuration: "1 hr",
+        activity: "schmuck.",
+        category: "Cocktails",
+        address: "97 First Ave, New York, NY 10003",
+        reservationStatus: "Confirmed @ 4:00 PM",
+        activityNotes: "Avant-garde culinary cocktails, clarified slushies, and high-energy soundtrack in the East Village.",
+        schedulingConstraints: "Transit: F train from 42 St–Bryant Park to 2nd Ave (~14 min), then 4 min walk north.",
+        lat: 40.7265,
+        lng: -73.9866
+      },
+      {
+        id: "sat-03",
+        sortOrder: 9,
+        isConfirmed: true,
+        scheduledDay: "12/12/2026",
+        confirmedTime: "5:00 PM",
+        timeSortMinutes: 17 * 60,
+        blockDuration: "2 hrs",
+        activity: "Love Thy Neighbor",
+        category: "Cocktails",
+        address: "334 E 11th St, New York, NY 10003",
+        reservationStatus: "BOOKED @ 5:00 PM",
+        activityNotes: "Cozy East Village cocktail hangout right around the corner from schmuck.",
+        schedulingConstraints: "Transit: Easy 6 min walk north on First Ave to E 11th St!",
+        lat: 40.7294,
+        lng: -73.9845
+      },
+      {
+        id: "sat-04",
+        sortOrder: 10,
+        isConfirmed: true,
+        scheduledDay: "12/12/2026",
+        confirmedTime: "9:00 PM",
+        timeSortMinutes: 21 * 60,
+        blockDuration: "2 hrs",
+        activity: "NR",
+        category: "Dinner",
+        address: "339 E 75th St, New York, NY 10021",
+        reservationStatus: "BOOKED @ 9:00 PM",
+        activityNotes: "Celebrated Upper East Side ramen, creative small plates, and craft cocktail den.",
+        schedulingConstraints: "Transit: ~20 min cab uptown via FDR Drive, or 6 train from Astor Pl to 77th St + 5 min walk.",
+        lat: 40.7704,
+        lng: -73.9562
+      },
+      {
+        id: "sat-05",
+        sortOrder: 11,
+        isConfirmed: true,
+        scheduledDay: "12/12/2026",
+        confirmedTime: "11:30 PM",
+        timeSortMinutes: 23 * 60 + 30,
+        blockDuration: "1.5 hrs",
+        activity: "Late-Night Comedy / Village Underground",
+        category: "Entertainment",
+        address: "130 W 3rd St, New York, NY 10012",
+        reservationStatus: "Confirmed Late Show",
+        activityNotes: "Classic Greenwich Village late-night stand-up show at Comedy Cellar's Village Underground.",
+        schedulingConstraints: "Transit: ~20 min cab downtown from UES, or 6 train to Bleecker St + 6 min walk west.",
+        lat: 40.7307,
+        lng: -74.0005
+      },
+
+      // SUNDAY, DEC 13
+      {
+        id: "sun-01",
+        sortOrder: 12,
+        isConfirmed: true,
+        scheduledDay: "12/13/2026",
+        confirmedTime: "12:00 PM",
+        timeSortMinutes: 12 * 60,
+        blockDuration: "1.5 hrs",
+        activity: "Kopitiam",
+        category: "Breakfast",
+        address: "151 E Broadway, New York, NY 10002",
+        reservationStatus: "Confirmed @ 12:00 PM",
+        activityNotes: "Malaysian Nyonya brunch—kaya butter toast, nasi lemak, and pulled white coffee.",
+        schedulingConstraints: "Transit: Easy 9 min walk southeast from Moxy LES down Forsyth/Pike St to E Broadway.",
+        lat: 40.7139,
+        lng: -73.9909
+      },
+      {
+        id: "sun-02",
+        sortOrder: 13,
+        isConfirmed: false,
+        scheduledDay: "12/13/2026",
+        confirmedTime: "2:00 PM",
+        timeSortMinutes: 14 * 60,
+        blockDuration: "1.5 hrs",
+        activity: "FiDi / Seaport Holiday Stroll",
+        category: "Sightseeing",
+        address: "Pier 17, 89 South St, New York, NY 10038",
+        reservationStatus: "Flexible",
+        activityNotes: "Walk down to historic cobblestone Fulton St, Pier 17 waterfront, and the Seaport Christmas tree before Overstory.",
+        schedulingConstraints: "Transit: ~15 min walk south down Pike/South St along the East River waterfront.",
+        lat: 40.7061,
+        lng: -74.0033
+      },
+      {
+        id: "sun-03",
+        sortOrder: 14,
+        isConfirmed: true,
+        scheduledDay: "12/13/2026",
+        confirmedTime: "4:00 PM",
+        timeSortMinutes: 16 * 60,
+        blockDuration: "1.5 hrs",
+        activity: "Overstory",
+        category: "Cocktails",
+        address: "70 Pine St, 64th Floor, New York, NY 10005",
+        reservationStatus: "BOOKED @ 4:00 PM",
+        activityNotes: "64th-floor Art Deco sky bar with 360° wraparound terraces overlooking NYC bridges & harbor at sunset.",
+        schedulingConstraints: "Transit: 8 min walk inland from Seaport up Wall St / Pine St.",
+        lat: 40.7066,
+        lng: -74.0076
+      },
+      {
+        id: "sun-04",
+        sortOrder: 15,
+        isConfirmed: true,
+        scheduledDay: "12/13/2026",
+        confirmedTime: "6:30 PM",
+        timeSortMinutes: 18 * 60 + 30,
+        blockDuration: "1.5 hrs",
+        activity: "Oh, Mary! at Lyceum Theatre",
+        category: "Entertainment",
+        address: "149 W 45th St, New York, NY 10036",
+        reservationStatus: "Confirmed @ 6:30 PM",
+        activityNotes: "Broadway comedy smash—80-minute runtime (curtain 6:30 PM, out ~7:50 PM).",
+        schedulingConstraints: "Transit: Leave Overstory by 5:45 PM sharp! Take 2/3 express from Wall St straight to Times Sq–42 St (~18 min).",
+        lat: 40.7574,
+        lng: -73.9846
+      },
+      {
+        id: "sun-05",
+        sortOrder: 16,
+        isConfirmed: true,
+        scheduledDay: "12/13/2026",
+        confirmedTime: "9:30 PM",
+        timeSortMinutes: 21 * 60 + 30,
+        blockDuration: "2 hrs",
+        activity: "COTE Korean Steakhouse",
+        category: "Dinner",
+        address: "16 W 22nd St, New York, NY 10010",
+        reservationStatus: "BOOKED @ 9:30 PM",
+        activityNotes: "Michelin-starred Korean BBQ Butcher's Feast finale in Flatiron.",
+        schedulingConstraints: "Transit: R/W train from Times Sq–42 St to 23rd St (~10 min) or 12 min cab down Broadway.",
+        lat: 40.7411,
+        lng: -73.9912
+      },
+
+      // MONDAY, DEC 14
+      {
+        id: "mon-01",
+        sortOrder: 17,
+        isConfirmed: false,
+        scheduledDay: "12/14/2026",
+        confirmedTime: "10:30 AM",
+        timeSortMinutes: 10 * 60 + 30,
+        blockDuration: "1.5 hrs",
+        activity: "Final Coffee & Bagels / Pastries near Bowery",
+        category: "Breakfast",
+        address: "145 Bowery, New York, NY 10002",
+        reservationStatus: "Flexible",
+        activityNotes: "Casual final morning coffee, bagels, or pastries around Bowery & Nolita before packing up.",
+        schedulingConstraints: "Transit: Steps from Moxy NYC Lower East Side.",
+        lat: 40.7195,
+        lng: -73.9935
+      },
+      {
+        id: "mon-02",
+        sortOrder: 18,
+        isConfirmed: true,
+        scheduledDay: "12/14/2026",
+        confirmedTime: "2:00 PM",
+        timeSortMinutes: 14 * 60,
+        blockDuration: "3 hrs",
+        activity: "Checkout & Departure from Moxy NYC LES",
+        category: "Travel/logistics",
+        address: "145 Bowery, New York, NY 10002",
+        reservationStatus: "Confirmed Checkout",
+        activityNotes: "Check out of Moxy NYC Lower East Side, grab bags, and depart for airport.",
+        schedulingConstraints: "Transit: Allow 60–75 min for Monday afternoon airport traffic via Williamsburg Bridge / BQE.",
+        lat: 40.7191,
+        lng: -73.9942
+      },
+
+      // IDEA SANDBOX / UNCONFIRMED & BACKUP PICKS
+      {
+        id: "sbx-01",
+        sortOrder: 19,
+        isConfirmed: false,
+        scheduledDay: "(unscheduled)",
+        confirmedTime: "Holiday Market",
+        timeSortMinutes: 25 * 60,
+        blockDuration: "1.5 hrs",
+        activity: "Bryant Park Winter Village",
+        category: "Shopping",
+        address: "42nd St & 6th Ave, New York, NY 10018",
+        reservationStatus: "Not needed",
+        activityNotes: "European-style open-air holiday market, hot cider, and ice rink in Midtown.",
+        schedulingConstraints: "Transit: B/D/F/M train from Grand St to 42 St–Bryant Park (~14 min).",
+        lat: 40.7536,
+        lng: -73.9832
+      },
+      {
+        id: "sbx-02",
+        sortOrder: 20,
+        isConfirmed: false,
+        scheduledDay: "(unscheduled)",
+        confirmedTime: "Afternoon / Dusk",
+        timeSortMinutes: 25 * 60 + 10,
+        blockDuration: "1 hr",
+        activity: "5th Ave Holiday Windows & Rockefeller Tree",
+        category: "Sightseeing",
+        address: "45 Rockefeller Plaza, New York, NY 10111",
+        reservationStatus: "Not needed",
+        activityNotes: "Bergdorf Goodman, Cartier bow, Saks Fifth Avenue light show (every 10 min after 5 PM), and the Rockefeller Center Christmas Tree.",
+        schedulingConstraints: "Transit: 7 min walk north from Bryant Park Winter Village.",
+        lat: 40.7587,
+        lng: -73.9787
+      },
+      {
+        id: "sbx-03",
+        sortOrder: 21,
+        isConfirmed: false,
+        scheduledDay: "(unscheduled)",
+        confirmedTime: "Afternoon Idea",
+        timeSortMinutes: 25 * 60 + 20,
+        blockDuration: "1.5 hrs",
+        activity: "Wollman Rink Skating @ Central Park",
+        category: "Entertainment",
+        address: "830 5th Ave, New York, NY 10065",
+        reservationStatus: "Tickets Online",
+        activityNotes: "Classic skyline ice skating in southern Central Park.",
+        schedulingConstraints: "Transit: N/R/W to 5th Ave–59th St, enter park at 59th & 6th Ave.",
+        lat: 40.7678,
+        lng: -73.9744
+      },
+      {
+        id: "sbx-04",
+        sortOrder: 22,
+        isConfirmed: false,
+        scheduledDay: "(unscheduled)",
+        confirmedTime: "Brooklyn Afternoon",
+        timeSortMinutes: 25 * 60 + 30,
+        blockDuration: "2.5 hrs",
+        activity: "Brooklyn Heights Promenade & Atlantic Ave Shopping / The Primary Essentials",
+        category: "Shopping",
+        address: "372 Atlantic Ave, Brooklyn, NY 11217",
+        reservationStatus: "Flexible",
+        activityNotes: "Stroll historic brownstones & skyline views on the Promenade, then shop home design at The Primary Essentials (372 Atlantic Ave).",
+        schedulingConstraints: "Transit: A/C to High St or 2/3 to Clark St, then 12 min walk to Atlantic Ave.",
+        lat: 40.6869,
+        lng: -73.9877
+      },
+      {
+        id: "sbx-05",
+        sortOrder: 23,
+        isConfirmed: false,
+        scheduledDay: "(unscheduled)",
+        confirmedTime: "Brooklyn Dinner",
+        timeSortMinutes: 25 * 60 + 40,
+        blockDuration: "2 hrs",
+        activity: "French Louie",
+        category: "Dinner",
+        address: "320 Atlantic Ave, Brooklyn, NY 11201",
+        reservationStatus: "Backup Option",
+        activityNotes: "Charming Boerum Hill French-American bistro right down the block from The Primary Essentials.",
+        schedulingConstraints: "Transit: 2 min walk west along Atlantic Ave from The Primary Essentials.",
+        lat: 40.6874,
+        lng: -73.9896
+      },
+      {
+        id: "sbx-06",
+        sortOrder: 24,
+        isConfirmed: false,
+        scheduledDay: "(unscheduled)",
+        confirmedTime: "Brooklyn Cocktails",
+        timeSortMinutes: 25 * 60 + 50,
+        blockDuration: "1.5 hrs",
+        activity: "Clover Club",
+        category: "Cocktails",
+        address: "210 Smith St, Brooklyn, NY 11201",
+        reservationStatus: "Backup Option",
+        activityNotes: "Legendary Cobble Hill craft cocktail parlor with fireplace and vintage holiday decor.",
+        schedulingConstraints: "Transit: 5 min walk south down Smith St from Atlantic Ave.",
+        lat: 40.6844,
+        lng: -73.9924
+      },
+      {
+        id: "sbx-07",
+        sortOrder: 25,
+        isConfirmed: false,
+        scheduledDay: "(unscheduled)",
+        confirmedTime: "Seaport Dinner",
+        timeSortMinutes: 26 * 60,
+        blockDuration: "2 hrs",
+        activity: "The Fulton by Jean-Georges",
+        category: "Dinner",
+        address: "89 South St, New York, NY 10038",
+        reservationStatus: "Backup Option",
+        activityNotes: "Waterfront seafood dining at Pier 17 with Brooklyn Bridge views.",
+        schedulingConstraints: "Transit: Located at Pier 17 in the Seaport District.",
+        lat: 40.7061,
+        lng: -74.0033
+      },
+      {
+        id: "sbx-08",
+        sortOrder: 26,
+        isConfirmed: false,
+        scheduledDay: "(unscheduled)",
+        confirmedTime: "Dinner Backup",
+        timeSortMinutes: 26 * 60 + 10,
+        blockDuration: "2 hrs",
+        activity: "Nubiani Korean BBQ",
+        category: "Dinner",
+        address: "313 5th Ave, New York, NY 10016",
+        reservationStatus: "Backup Option",
+        activityNotes: "Upscale Koreatown modern Korean BBQ backup if we want an extra K-Town meal.",
+        schedulingConstraints: "Transit: B/D/F/M/N/Q/R/W to 34th St–Herald Sq + 3 min walk.",
+        lat: 40.7471,
+        lng: -73.9855
+      },
+      {
+        id: "sbx-09",
+        sortOrder: 27,
+        isConfirmed: false,
+        scheduledDay: "(unscheduled)",
+        confirmedTime: "Late Night Idea",
+        timeSortMinutes: 26 * 60 + 20,
+        blockDuration: "2 hrs",
+        activity: "Please Don't Tell (PDT)",
+        category: "Cocktails",
+        address: "113 St Marks Pl, New York, NY 10009",
+        reservationStatus: "Resy 7d Ahead",
+        activityNotes: "Secret phone-booth speakeasy inside Crif Dogs. Great late-night pairing with East Village nights.",
+        schedulingConstraints: "Transit: 4 min walk from Love Thy Neighbor / schmuck. in East Village.",
+        lat: 40.7271,
+        lng: -73.9838
+      },
+      {
+        id: "sbx-10",
+        sortOrder: 28,
+        isConfirmed: false,
+        scheduledDay: "(unscheduled)",
+        confirmedTime: "Holiday Kitsch",
+        timeSortMinutes: 26 * 60 + 30,
+        blockDuration: "1.5 hrs",
+        activity: "Rolf's German Restaurant",
+        category: "Cocktails",
+        address: "281 3rd Ave, New York, NY 10010",
+        reservationStatus: "Walk-in / Bar",
+        activityNotes: "Legendary ceiling-to-floor icicles, ornaments, and spiced glühwein. Best for 1 drink at the bar.",
+        schedulingConstraints: "Transit: 6 train to 23rd St + 4 min walk north on 3rd Ave.",
+        lat: 40.7381,
+        lng: -73.9838
+      }
+    ];
+
+    // =========================================================================
+    // 2. HOLIDAY DAY THEMES, CATEGORY STYLES & INSTANT STATE HYDRATION
+    // =========================================================================
+    const DAY_THEMES = {
+      "12/10/2026": {
+        label: "Thu 12/10",
+        shortLabel: "Thu Dec 10",
+        title: "Thursday, Dec 10, 2026",
+        subtitle: "Arrival & Check-in at Moxy NYC Lower East Side",
+        emoji: "✈️",
+        badgeBg: "bg-indigo-700",
+        badgeText: "text-white",
+        lightBg: "bg-indigo-50",
+        lightText: "text-indigo-900",
+        border: "border-indigo-200",
+        hex: "#4338CA"
+      },
+      "12/11/2026": {
+        label: "Fri 12/11",
+        shortLabel: "Fri Dec 11",
+        title: "Friday, Dec 11, 2026",
+        subtitle: "Russ & Daughters Cafe, SoHo Stroll, Miracle on 9th & Indienne NYC",
+        emoji: "🎄",
+        badgeBg: "bg-[#143628]",
+        badgeText: "text-amber-200",
+        lightBg: "bg-emerald-50",
+        lightText: "text-[#143628]",
+        border: "border-emerald-200",
+        hex: "#143628"
+      },
+      "12/12/2026": {
+        label: "Sat 12/12",
+        shortLabel: "Sat Dec 12",
+        title: "Saturday, Dec 12, 2026",
+        subtitle: "Holiday Markets, schmuck., Love Thy Neighbor, NR & Village Underground",
+        emoji: "🥂",
+        badgeBg: "bg-amber-600",
+        badgeText: "text-white",
+        lightBg: "bg-amber-50",
+        lightText: "text-amber-950",
+        border: "border-amber-200",
+        hex: "#D97706"
+      },
+      "12/13/2026": {
+        label: "Sun 12/13",
+        shortLabel: "Sun Dec 13",
+        title: "Sunday, Dec 13, 2026",
+        subtitle: "Kopitiam, FiDi/Seaport Stroll, Overstory, Oh, Mary! & COTE",
+        emoji: "🎭",
+        badgeBg: "bg-[#B91C1C]",
+        badgeText: "text-white",
+        lightBg: "bg-rose-50",
+        lightText: "text-rose-900",
+        border: "border-rose-200",
+        hex: "#B91C1C"
+      },
+      "12/14/2026": {
+        label: "Mon 12/14",
+        shortLabel: "Mon Dec 14",
+        title: "Monday, Dec 14, 2026",
+        subtitle: "Final Coffee & Bagels near Bowery & Departure",
+        emoji: "🧳",
+        badgeBg: "bg-sky-700",
+        badgeText: "text-white",
+        lightBg: "bg-sky-50",
+        lightText: "text-sky-900",
+        border: "border-sky-200",
+        hex: "#0369A1"
+      },
+      "(unscheduled)": {
+        label: "Sandbox",
+        shortLabel: "Sandbox Ideas",
+        title: "Sandbox / Unconfirmed Ideas Bucket",
+        subtitle: "Spontaneous backups & holiday picks",
+        emoji: "🎁",
+        badgeBg: "bg-amber-500",
+        badgeText: "text-white",
+        lightBg: "bg-amber-50",
+        lightText: "text-amber-900",
+        border: "border-amber-300",
+        hex: "#D97706"
+      }
+    };
+
+    const CATEGORY_STYLES = {
+      "Breakfast": { bg: "bg-amber-100", text: "text-amber-950", icon: "coffee" },
+      "Lunch": { bg: "bg-orange-100", text: "text-orange-950", icon: "utensils" },
+      "Dinner": { bg: "bg-rose-100", text: "text-rose-950", icon: "flame" },
+      "Cocktails": { bg: "bg-purple-100", text: "text-purple-950", icon: "wine" },
+      "Sightseeing": { bg: "bg-sky-100", text: "text-sky-950", icon: "camera" },
+      "Shopping": { bg: "bg-pink-100", text: "text-pink-950", icon: "shopping-bag" },
+      "Entertainment": { bg: "bg-indigo-100", text: "text-indigo-950", icon: "ticket" },
+      "Free time": { bg: "bg-teal-100", text: "text-teal-950", icon: "sun" },
+      "Travel/logistics": { bg: "bg-zinc-200", text: "text-zinc-900", icon: "plane" }
+    };
+
+    function getInitialBootActivities() {
+      try {
+        const cachedRaw = localStorage.getItem(LOCAL_CACHE_KEY);
+        if (cachedRaw) {
+          const parsed = JSON.parse(cachedRaw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn("Local cache read skipped:", e);
+      }
+      return INITIAL_ACTIVITIES.map(item => ({
+        ...item,
+        upvotes: Array.isArray(item.upvotes) ? [...item.upvotes] : [],
+        comments: Array.isArray(item.comments) ? [...item.comments] : []
+      }));
+    }
+
+    function saveLocalCache(activities) {
+      try {
+        if (Array.isArray(activities) && activities.length > 0) {
+          localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(activities));
+        }
+      } catch (e) {
+        console.warn("Local cache write skipped:", e);
+      }
+    }
+
+    // Initialize state IMMEDIATELY with full baseline data so first paint is never empty
+    let state = {
+      activities: getInitialBootActivities(),
+      activeTab: "schedule", // 'schedule' | 'daymap' | 'map' | 'sandbox' | 'table'
+      selectedDay: "ALL",
+      selectedSingleMapDay: "12/11/2026",
+      confirmedFilter: "ALL",
+      currentUser: null,
+      userName: "Holiday Elf",
+      openModalActivityId: null,
+      snowEnabled: true,
+      mapInstance: null,
+      mapMarkersLayer: null,
+      mapRoutesLayer: null,
+      markersById: {},
+      dayMapInstance: null,
+      dayMapMarkersLayer: null,
+      dayMapRoutesLayer: null,
+      dayMarkersById: {},
+      sandboxMapInstance: null,
+      sandboxMapMarkersLayer: null,
+      sandboxMarkersById: {},
+      sandboxMapOpen: false,
+      sandboxSortMode: "votes",
+      userCoords: null,
+      mapPanUnlocked: {
+        dayMap: true,
+        allMap: true,
+        sandboxMap: true
+      }
+    };
+
+    const userDisplayNames = {};
+
+    // =========================================================================
+    // 3. GENTLE FESTIVE SNOWFALL EFFECT
+    // =========================================================================
+    let snowAnimFrame = null;
+    function initSnowfall() {
+      const canvas = document.getElementById("snow-canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      let width = canvas.width = window.innerWidth;
+      let height = canvas.height = window.innerHeight;
+
+      const count = width < 640 ? 28 : 48;
+      const flakes = Array.from({ length: count }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 2.4 + 1.1,
+        d: Math.random() * 0.6 + 0.35,
+        sway: Math.random() * Math.PI * 2
+      }));
+
+      window.addEventListener("resize", () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
+
+      function draw() {
+        ctx.clearRect(0, 0, width, height);
+        if (!state.snowEnabled) return;
+
+        ctx.fillStyle = "rgba(255, 253, 249, 0.78)";
+        ctx.beginPath();
+        for (const f of flakes) {
+          ctx.moveTo(f.x, f.y);
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2, true);
+        }
+        ctx.fill();
+
+        for (const f of flakes) {
+          f.sway += 0.015;
+          f.y += f.d;
+          f.x += Math.sin(f.sway) * 0.35;
+          if (f.y > height) {
+            f.y = -5;
+            f.x = Math.random() * width;
+          }
+          if (f.x > width) f.x = 0;
+          if (f.x < 0) f.x = width;
+        }
+        snowAnimFrame = requestAnimationFrame(draw);
+      }
+      draw();
+    }
+
+    window.toggleSnowfall = function() {
+      state.snowEnabled = !state.snowEnabled;
+      const canvas = document.getElementById("snow-canvas");
+      const mLabel = document.getElementById("snow-label-mobile");
+      const dLabel = document.getElementById("snow-label-desktop");
+      if (state.snowEnabled) {
+        canvas.classList.remove("hidden");
+        if (mLabel) mLabel.textContent = "On";
+        if (dLabel) dLabel.textContent = "Snow: On";
+        initSnowfall();
+      } else {
+        canvas.classList.add("hidden");
+        if (snowAnimFrame) cancelAnimationFrame(snowAnimFrame);
+        if (mLabel) mLabel.textContent = "Off";
+        if (dLabel) dLabel.textContent = "Snow: Off";
+      }
+    };
+
+    // =========================================================================
+    // 4. NON-BLOCKING FIREBASE REAL-TIME COLLABORATION
+    // =========================================================================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'cult-leaders-nyc-2026';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+    let db = null;
+    let auth = null;
+
+    function setSyncStatusPill(mode) {
+      const pill = document.getElementById("live-sync-status");
+      if (!pill) return;
+      if (mode === "live") {
+        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Live Synced`;
+      } else if (mode === "connecting") {
+        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span> Connecting...`;
+      } else {
+        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-300"></span> Local Mode`;
+      }
+    }
+
+    async function initFirebaseBackground() {
+      if (!firebaseConfig) {
+        setSyncStatusPill("local");
+        return;
+      }
+
+      setSyncStatusPill("connecting");
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        state.currentUser = auth.currentUser;
+        if (!state.currentUser) {
+          setSyncStatusPill("local");
+          return;
+        }
+
+        assignDefaultNickname();
+        await loadUserProfile();
+        await ensureInitialActivitiesSeeded();
+        subscribeToActivities();
+        subscribeToProfiles();
+
+        setSyncStatusPill("live");
+      } catch (err) {
+        console.warn("Firebase running in Local Mode fallback:", err);
+        setSyncStatusPill("local");
+      }
+    }
+
+    function assignDefaultNickname() {
+      try {
+        const savedName = localStorage.getItem("cult_leaders_nyc_username");
+        if (savedName && savedName.trim()) {
+          state.userName = savedName.trim();
+          updateUserBadgeUI();
+          return;
+        }
+      } catch (e) {}
+      const uid = state.currentUser?.uid || "guest";
+      state.userName = `Elf #${uid.slice(0, 4).toUpperCase()}`;
+      updateUserBadgeUI();
+    }
+
+    function updateUserBadgeUI() {
+      const el = document.getElementById("current-user-display");
+      if (el) el.textContent = state.userName;
+    }
+
+    function getPublicCollection(name) {
+      return collection(db, 'artifacts', appId, 'public', 'data', name);
+    }
+
+    function getPublicDoc(name, id) {
+      return doc(db, 'artifacts', appId, 'public', 'data', name, id);
+    }
+
+    async function loadUserProfile() {
+      if (!state.currentUser || !db) return;
+      try {
+        const snap = await getDocs(getPublicCollection('profiles'));
+        snap.forEach(d => {
+          const data = d.data();
+          if (data.name) {
+            userDisplayNames[d.id] = data.name;
+            if (d.id === state.currentUser.uid) {
+              state.userName = data.name;
+              updateUserBadgeUI();
+            }
+          }
+        });
+      } catch (e) {
+        console.warn("Profile load warning:", e);
+      }
+    }
+
+    function subscribeToProfiles() {
+      if (!state.currentUser || !db) return;
+      try {
+        onSnapshot(
+          getPublicCollection('profiles'),
+          (snap) => {
+            snap.forEach(d => {
+              const data = d.data();
+              if (data.name) {
+                userDisplayNames[d.id] = data.name;
+                if (d.id === state.currentUser.uid) {
+                  state.userName = data.name;
+                  updateUserBadgeUI();
+                }
+              }
+            });
+          },
+          (err) => console.warn("Profiles listener warning:", err)
+        );
+      } catch (e) {
+        console.warn("subscribeToProfiles skipped:", e);
+      }
+    }
+
+    async function ensureInitialActivitiesSeeded() {
+      if (!state.currentUser || !db) return;
+      try {
+        const metaRef = getPublicDoc('meta', 'itinerary_version');
+        const snap = await getDocs(getPublicCollection('activities'));
+
+        let hasCurrentVersion = false;
+        snap.forEach(d => {
+          if (d.data().schemaVersion === SCHEMA_VERSION) hasCurrentVersion = true;
+        });
+
+        if (snap.empty || !hasCurrentVersion) {
+          for (const oldDoc of snap.docs) {
+            await deleteDoc(getPublicDoc('activities', oldDoc.id));
+          }
+          for (const item of INITIAL_ACTIVITIES) {
+            await setDoc(getPublicDoc('activities', item.id), {
+              ...item,
+              schemaVersion: SCHEMA_VERSION,
+              upvotes: [],
+              comments: [],
+              updatedAt: Date.now()
+            });
+          }
+          await setDoc(metaRef, { version: SCHEMA_VERSION, updatedAt: Date.now() });
+        }
+      } catch (e) {
+        console.warn("Firestore seed check warning:", e);
+      }
+    }
+
+    function subscribeToActivities() {
+      if (!state.currentUser || !db) return;
+      try {
+        onSnapshot(
+          getPublicCollection('activities'),
+          (snap) => {
+            const list = [];
+            snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+            // Never overwrite populated local state with an empty Firestore snapshot
+            if (list.length > 0) {
+              state.activities = list;
+              saveLocalCache(list);
+              setSyncStatusPill("live");
+              renderCurrentView();
+              if (state.openModalActivityId) {
+                const current = state.activities.find(a => a.id === state.openModalActivityId);
+                if (current) renderDetailModalContent(current);
+              }
+            }
+          },
+          (err) => {
+            console.warn("Activities snapshot warning:", err);
+            setSyncStatusPill("local");
+          }
+        );
+      } catch (e) {
+        console.warn("subscribeToActivities warning:", e);
+        setSyncStatusPill("local");
+      }
+    }
+
+    // =========================================================================
+    // 5. COLLABORATIVE MUTATIONS (OPTIMISTIC LOCAL + FIRESTORE SYNC)
+    // =========================================================================
+    window.toggleConfirmedFlag = async function(activityId, event) {
+      if (event) event.stopPropagation();
+      const item = state.activities.find(a => a.id === activityId);
+      if (!item) return;
+
+      const nextVal = !item.isConfirmed;
+      item.isConfirmed = nextVal;
+      item.lastEditedBy = state.userName;
+      item.updatedAt = Date.now();
+      saveLocalCache(state.activities);
+      renderCurrentView();
+      showToast(`${item.activity}: marked ${nextVal ? 'Confirmed ✅' : 'Flexible'}`);
+
+      if (db && state.currentUser) {
+        try {
+          await updateDoc(getPublicDoc('activities', activityId), {
+            isConfirmed: nextVal,
+            lastEditedBy: state.userName,
+            updatedAt: item.updatedAt
+          });
+        } catch (e) {
+          console.warn("Firestore update skipped:", e);
+        }
+      }
+    };
+
+    window.moveToSandbox = async function(activityId, event) {
+      if (event) event.stopPropagation();
+      const item = state.activities.find(a => a.id === activityId);
+      if (!item) return;
+
+      const updates = {
+        scheduledDay: "(unscheduled)",
+        isConfirmed: false,
+        lastEditedBy: state.userName,
+        updatedAt: Date.now()
+      };
+
+      Object.assign(item, updates);
+      saveLocalCache(state.activities);
+      renderCurrentView();
+      showToast(`Moved "${item.activity}" to Sandbox 🎁`);
+
+      if (db && state.currentUser) {
+        try {
+          await updateDoc(getPublicDoc('activities', activityId), updates);
+        } catch (e) {
+          console.warn("Firestore moveToSandbox warning:", e);
+        }
+      }
+    };
+
+    window.openPromoteModal = function(activityId, event) {
+      if (event) event.stopPropagation();
+      const item = state.activities.find(a => a.id === activityId);
+      if (!item) return;
+
+      const body = document.getElementById("promote-modal-body");
+      body.innerHTML = `
+        <div class="flex items-start justify-between gap-2 border-b border-[#E6DEC8] pb-3">
+          <div>
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">🎁 Promote Sandbox Idea</span>
+            <h3 class="text-lg font-extrabold text-[#143628] mt-0.5">${escapeHtml(item.activity)}</h3>
+          </div>
+          <button onclick="closePromoteModal()" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-zinc-500 hover:text-zinc-900 rounded-xl">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <form onsubmit="submitPromoteIdea('${item.id}', event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-extrabold text-zinc-700 mb-1">Which Day?</label>
+            <select id="promote-day" class="w-full min-h-[46px] px-3.5 py-2 rounded-xl border-2 border-[#DFD5BE] bg-white text-sm font-bold text-zinc-900">
+              <option value="12/10/2026">✈️ Thu, Dec 10, 2026</option>
+              <option value="12/11/2026" selected>🎄 Fri, Dec 11, 2026</option>
+              <option value="12/12/2026">🥂 Sat, Dec 12, 2026</option>
+              <option value="12/13/2026">🎭 Sun, Dec 13, 2026</option>
+              <option value="12/14/2026">🧳 Mon, Dec 14, 2026</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-extrabold text-zinc-700 mb-1">Time / Slot</label>
+              <input type="text" id="promote-time" value="Afternoon" placeholder="e.g., 8:00 PM or Afternoon" class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-extrabold text-zinc-700 mb-1">Schedule Status</label>
+              <select id="promote-confirmed" class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm font-bold">
+                <option value="true">✅ Confirmed</option>
+                <option value="false" selected>✨ Flexible Stop</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-[#E6DEC8]">
+            <button type="button" onclick="closePromoteModal()" class="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-zinc-600 hover:bg-zinc-100">Cancel</button>
+            <button type="submit" class="min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#143628] text-white hover:bg-emerald-900 transition">
+              Promote to Day →
+            </button>
+          </div>
+        </form>
+      `;
+      document.getElementById("promote-modal").classList.remove("hidden");
+      lucide.createIcons();
+    };
+
+    window.closePromoteModal = function() {
+      document.getElementById("promote-modal").classList.add("hidden");
+    };
+
+    window.submitPromoteIdea = async function(activityId, event) {
+      event.preventDefault();
+      const item = state.activities.find(a => a.id === activityId);
+      if (!item) return;
+
+      const chosenDay = document.getElementById("promote-day").value;
+      const chosenTime = document.getElementById("promote-time").value.trim() || "Flexible";
+      const chosenConfirmed = document.getElementById("promote-confirmed").value === "true";
+
+      const updates = {
+        scheduledDay: chosenDay,
+        confirmedTime: chosenTime,
+        timeSortMinutes: parseTimeToMinutes(chosenTime),
+        isConfirmed: chosenConfirmed,
+        lastEditedBy: state.userName,
+        updatedAt: Date.now()
+      };
+
+      closePromoteModal();
+      Object.assign(item, updates);
+      state.selectedSingleMapDay = chosenDay;
+      saveLocalCache(state.activities);
+      renderCurrentView();
+      showToast(`Promoted "${item.activity}" to ${DAY_THEMES[chosenDay]?.shortLabel}! 🎄`);
+
+      if (db && state.currentUser) {
+        try {
+          await updateDoc(getPublicDoc('activities', activityId), updates);
+        } catch (e) {
+          console.warn("Firestore promote warning:", e);
+        }
+      }
+    };
+
+    window.toggleUpvote = async function(activityId, event) {
+      if (event) event.stopPropagation();
+      const item = state.activities.find(a => a.id === activityId);
+      if (!item) return;
+
+      const uid = state.currentUser?.uid || "local";
+      const label = `${uid}::${state.userName}`;
+      const upvotes = Array.isArray(item.upvotes) ? item.upvotes : [];
+      const existing = upvotes.find(u => u.startsWith(`${uid}::`) || u === uid);
+
+      item.upvotes = existing ? upvotes.filter(u => u !== existing) : [...upvotes, label];
+      saveLocalCache(state.activities);
+      renderCurrentView();
+      if (!existing) showToast(`Hearted "${item.activity}"! ❤️`);
+
+      if (db && state.currentUser) {
+        try {
+          const ref = getPublicDoc('activities', activityId);
+          if (existing) {
+            await updateDoc(ref, { upvotes: arrayRemove(existing) });
+          } else {
+            await updateDoc(ref, { upvotes: arrayUnion(label) });
+          }
+        } catch (e) {
+          console.warn("Firestore upvote warning:", e);
+        }
+      }
+    };
+
+    window.saveActivityEdits = async function(activityId, event) {
+      event.preventDefault();
+      const item = state.activities.find(a => a.id === activityId);
+      if (!item) return;
+
+      const newTitle = document.getElementById("edit-title").value.trim() || item.activity;
+      const newCategory = document.getElementById("edit-category").value || item.category;
+      const newTime = document.getElementById("edit-time").value.trim() || item.confirmedTime;
+      const newDay = document.getElementById("edit-day").value;
+      const newAddr = document.getElementById("edit-address").value.trim() || item.address;
+
+      const coords = newAddr !== item.address ? inferNycCoords(newAddr + " " + newTitle) : { lat: item.lat, lng: item.lng };
+
+      const updates = {
+        activity: newTitle,
+        category: newCategory,
+        isConfirmed: document.getElementById("edit-confirmed").value === "true",
+        scheduledDay: newDay,
+        confirmedTime: newTime,
+        timeSortMinutes: parseTimeToMinutes(newTime),
+        address: newAddr,
+        lat: coords.lat,
+        lng: coords.lng,
+        reservationStatus: document.getElementById("edit-status").value.trim() || item.reservationStatus,
+        activityNotes: document.getElementById("edit-notes").value.trim() || "(none)",
+        schedulingConstraints: document.getElementById("edit-transit").value.trim() || "(none)",
+        lastEditedBy: state.userName,
+        updatedAt: Date.now()
+      };
+
+      if (newDay !== "(unscheduled)") {
+        state.selectedSingleMapDay = newDay;
+      }
+
+      Object.assign(item, updates);
+      saveLocalCache(state.activities);
+      renderDetailModalContent(item);
+      renderCurrentView();
+      showToast("Changes saved & maps updated!");
+
+      if (db && state.currentUser) {
+        try {
+          await updateDoc(getPublicDoc('activities', activityId), updates);
+        } catch (e) {
+          console.warn("Firestore edit warning:", e);
+        }
+      }
+    };
+
+    window.addCommentToActivity = async function(activityId, event) {
+      event.preventDefault();
+      const input = document.getElementById(`comment-input-${activityId}`);
+      if (!input) return;
+      const text = input.value.trim();
+      if (!text) return;
+
+      const commentObj = {
+        id: crypto.randomUUID(),
+        authorName: state.userName,
+        text,
+        createdAt: Date.now()
+      };
+      input.value = "";
+
+      const item = state.activities.find(a => a.id === activityId);
+      if (item) {
+        item.comments = [...(item.comments || []), commentObj];
+        saveLocalCache(state.activities);
+        renderDetailModalContent(item);
+        renderCurrentView();
+        showToast("Note posted!");
+      }
+
+      if (db && state.currentUser) {
+        try {
+          await updateDoc(getPublicDoc('activities', activityId), {
+            comments: arrayUnion(commentObj)
+          });
+        } catch (e) {
+          console.warn("Firestore comment warning:", e);
+        }
+      }
+    };
+
+    window.submitNewActivity = async function(event) {
+      event.preventDefault();
+      const name = document.getElementById("new-activity-name").value.trim();
+      if (!name) return;
+
+      const dayVal = document.getElementById("new-activity-day").value;
+      const timeStr = document.getElementById("new-activity-time").value.trim() || (dayVal === "(unscheduled)" ? "Sandbox Idea" : "Flexible");
+      const addrStr = document.getElementById("new-activity-address").value.trim() || "New York, NY";
+      const coords = inferNycCoords(addrStr + " " + name);
+      const newId = `custom-${Date.now()}`;
+
+      const newDoc = {
+        id: newId,
+        sortOrder: state.activities.length + 1,
+        isConfirmed: dayVal === "(unscheduled)" ? false : document.getElementById("new-activity-confirmed").value === "true",
+        scheduledDay: dayVal,
+        confirmedTime: timeStr,
+        timeSortMinutes: parseTimeToMinutes(timeStr),
+        blockDuration: document.getElementById("new-activity-duration").value.trim() || "2 hrs",
+        activity: name,
+        category: document.getElementById("new-activity-category").value,
+        address: addrStr,
+        reservationStatus: document.getElementById("new-activity-status").value.trim() || "Not booked",
+        activityNotes: document.getElementById("new-activity-notes").value.trim() || "(none)",
+        schedulingConstraints: "(none)",
+        lat: coords.lat,
+        lng: coords.lng,
+        schemaVersion: SCHEMA_VERSION,
+        upvotes: [`${state.currentUser?.uid || "guest"}::${state.userName}`],
+        comments: [],
+        updatedAt: Date.now()
+      };
+
+      closeAddActivityModal();
+      document.getElementById("add-activity-form").reset();
+
+      if (dayVal !== "(unscheduled)") {
+        state.selectedSingleMapDay = dayVal;
+      }
+
+      state.activities.push(newDoc);
+      saveLocalCache(state.activities);
+      renderCurrentView();
+      showToast(`Added "${name}"! 🎄`);
+
+      if (db && state.currentUser) {
+        try {
+          await setDoc(getPublicDoc('activities', newId), newDoc);
+        } catch (e) {
+          console.warn("Firestore add warning:", e);
+        }
+      }
+    };
+
+    window.deleteCustomActivity = async function(activityId) {
+      state.activities = state.activities.filter(a => a.id !== activityId);
+      saveLocalCache(state.activities);
+      closeDetailModal();
+      renderCurrentView();
+      showToast("Removed stop.");
+
+      if (db && state.currentUser) {
+        try {
+          await deleteDoc(getPublicDoc('activities', activityId));
+        } catch (e) {
+          console.warn("Firestore delete warning:", e);
+        }
+      }
+    };
+
+    window.confirmResetToSheet = async function() {
+      closeResetConfirmModal();
+      const fresh = INITIAL_ACTIVITIES.map(item => ({
+        ...item,
+        schemaVersion: SCHEMA_VERSION,
+        upvotes: [],
+        comments: [],
+        updatedAt: Date.now()
+      }));
+
+      state.activities = fresh;
+      saveLocalCache(fresh);
+      renderCurrentView();
+      showToast("Reset to baseline itinerary! 🎄");
+
+      if (db && state.currentUser) {
+        try {
+          const snap = await getDocs(getPublicCollection('activities'));
+          for (const d of snap.docs) {
+            await deleteDoc(getPublicDoc('activities', d.id));
+          }
+          for (const item of fresh) {
+            await setDoc(getPublicDoc('activities', item.id), item);
+          }
+        } catch (e) {
+          console.warn("Firestore reset sync warning:", e);
+        }
+      }
+    };
+
+    // =========================================================================
+    // 6. NAVIGATION, FILTERS & MODALS
+    // =========================================================================
+    window.toggleSandboxView = function() {
+      if (state.activeTab === "sandbox") {
+        switchMainTab("schedule");
+      } else {
+        switchMainTab("sandbox");
+      }
+    };
+
+    window.switchMainTab = function(tabName) {
+      state.activeTab = tabName;
+      ["schedule", "daymap", "map", "table"].forEach(t => {
+        const btn = document.getElementById(`nav-tab-${t}`);
+        if (!btn) return;
+        if (t === tabName) {
+          btn.className = "min-h-[44px] px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-sm font-extrabold transition flex items-center justify-center gap-1 sm:gap-1.5 bg-[#143628] text-[#FFFDF9] shadow-xs whitespace-nowrap";
+        } else {
+          btn.className = "min-h-[44px] px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-sm font-bold transition flex items-center justify-center gap-1 sm:gap-1.5 text-zinc-700 hover:text-zinc-950 whitespace-nowrap";
+        }
+      });
+
+      ["schedule", "daymap", "map", "sandbox", "table"].forEach(v => {
+        const view = document.getElementById(`view-${v}`);
+        if (!view) return;
+        if (v === tabName) {
+          view.classList.remove("hidden");
+        } else {
+          view.classList.add("hidden");
+        }
+      });
+
+      const headerSandboxBtn = document.getElementById("header-sandbox-btn");
+      if (headerSandboxBtn) {
+        if (tabName === "sandbox") {
+          headerSandboxBtn.className = "min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#B91C1C] text-white border-2 border-amber-300 text-xs font-extrabold shadow-sm transition shrink-0";
+        } else {
+          headerSandboxBtn.className = "min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#143628] border border-amber-200 text-xs font-extrabold shadow-2xs transition shrink-0";
+        }
+      }
+
+      const dayPillsBar = document.getElementById("day-pills-bar");
+      const filterBar = document.getElementById("schedule-filter-controls");
+
+      if (tabName === "schedule" || tabName === "map") {
+        dayPillsBar.classList.remove("hidden");
+      } else {
+        dayPillsBar.classList.add("hidden");
+      }
+
+      if (tabName === "sandbox") {
+        filterBar.classList.add("hidden");
+      } else {
+        filterBar.classList.remove("hidden");
+      }
+
+      renderCurrentView();
+
+      if (tabName === "daymap") {
+        setTimeout(() => initOrUpdateDayMap(), 60);
+      } else if (tabName === "map") {
+        setTimeout(() => initOrUpdateMap(), 60);
+      } else if (tabName === "sandbox" && state.sandboxMapOpen) {
+        setTimeout(() => initOrUpdateSandboxMap(), 60);
+      }
+    };
+
+    window.openDayMapFor = function(dayKey, event) {
+      if (event) event.stopPropagation();
+      state.selectedSingleMapDay = dayKey;
+      switchMainTab("daymap");
+    };
+
+    window.selectSingleMapDay = function(dayKey) {
+      state.selectedSingleMapDay = dayKey;
+      updateSingleMapDayPills();
+      initOrUpdateDayMap();
+    };
+
+    function updateSingleMapDayPills() {
+      document.querySelectorAll(".single-day-pill").forEach(btn => {
+        const d = btn.getAttribute("data-mapday");
+        const theme = DAY_THEMES[d] || DAY_THEMES["12/11/2026"];
+        if (d === state.selectedSingleMapDay) {
+          btn.className = `single-day-pill min-h-[44px] px-4 py-2 rounded-xl text-xs font-extrabold ${theme.badgeBg} ${theme.badgeText} shadow-xs transition whitespace-nowrap shrink-0 ring-2 ring-offset-1 ring-amber-400`;
+        } else {
+          btn.className = "single-day-pill min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold bg-[#F4EFE4] border border-[#DFD5BE] text-zinc-800 hover:border-[#143628] transition whitespace-nowrap shrink-0";
+        }
+      });
+    }
+
+    window.selectDayFilter = function(dayStr) {
+      state.selectedDay = dayStr;
+      document.querySelectorAll(".day-pill").forEach(btn => {
+        const d = btn.getAttribute("data-day");
+        if (d === dayStr) {
+          btn.className = "day-pill min-h-[42px] px-4 py-2 rounded-xl text-xs font-extrabold bg-[#143628] text-white shadow-xs whitespace-nowrap transition shrink-0";
+        } else {
+          btn.className = "day-pill min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#FFFDF9] border border-[#DFD5BE] text-zinc-800 hover:border-[#143628] whitespace-nowrap transition flex items-center gap-1.5 shrink-0";
+        }
+      });
+      renderCurrentView();
+      if (state.activeTab === "map") initOrUpdateMap();
+    };
+
+    window.setConfirmedFilter = function(mode) {
+      state.confirmedFilter = mode;
+      const btnAll = document.getElementById("conf-filter-all");
+      const btnOnly = document.getElementById("conf-filter-only");
+      if (mode === "ALL") {
+        btnAll.className = "min-h-[36px] px-3 py-1 rounded-lg text-xs font-extrabold bg-[#143628] text-white transition";
+        btnOnly.className = "min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold text-zinc-600 hover:text-zinc-900 transition";
+      } else {
+        btnOnly.className = "min-h-[36px] px-3 py-1 rounded-lg text-xs font-extrabold bg-[#143628] text-white transition";
+        btnAll.className = "min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold text-zinc-600 hover:text-zinc-900 transition";
+      }
+      renderCurrentView();
+      if (state.activeTab === "daymap") initOrUpdateDayMap();
+      if (state.activeTab === "map") initOrUpdateMap();
+    };
+
+    window.openNicknameModal = function() {
+      document.getElementById("nickname-input").value = state.userName.startsWith("Elf #") ? "" : state.userName;
+      document.getElementById("nickname-modal").classList.remove("hidden");
+      setTimeout(() => document.getElementById("nickname-input").focus(), 50);
+    };
+    window.closeNicknameModal = function() {
+      document.getElementById("nickname-modal").classList.add("hidden");
+    };
+    window.saveNickname = async function() {
+      const val = document.getElementById("nickname-input").value.trim();
+      if (!val) return;
+      state.userName = val;
+      try {
+        localStorage.setItem("cult_leaders_nyc_username", val);
+      } catch (e) {}
+      updateUserBadgeUI();
+      closeNicknameModal();
+      showToast(`Signed in as ${val} 🎅`);
+      if (db && state.currentUser) {
+        try {
+          await setDoc(getPublicDoc('profiles', state.currentUser.uid), { name: val, updatedAt: Date.now() }, { merge: true });
+        } catch (e) {}
+      }
+    };
+
+    window.openResetConfirmModal = function() {
+      document.getElementById("reset-modal").classList.remove("hidden");
+    };
+    window.closeResetConfirmModal = function() {
+      document.getElementById("reset-modal").classList.add("hidden");
+    };
+
+    window.openAddActivityModal = function(defaultToSandbox = false) {
+      const daySelect = document.getElementById("new-activity-day");
+      const titleEl = document.getElementById("add-modal-title");
+      if (defaultToSandbox) {
+        daySelect.value = "(unscheduled)";
+        titleEl.textContent = "🎁 Add Idea to Holiday Sandbox";
+      } else {
+        daySelect.value = state.activeTab === "daymap" ? state.selectedSingleMapDay : (state.selectedDay !== "ALL" ? state.selectedDay : "12/11/2026");
+        titleEl.textContent = "➕ Add Stop to Itinerary";
+      }
+      document.getElementById("add-activity-modal").classList.remove("hidden");
+    };
+    window.closeAddActivityModal = function() {
+      document.getElementById("add-activity-modal").classList.add("hidden");
+    };
+
+    window.copyShareLink = function() {
+      const url = window.location.href;
+      const tempInput = document.createElement("input");
+      tempInput.value = url;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand("copy");
+        showToast("Trip link copied! Drop it in the group chat 🎄");
+      } catch (e) {
+        showToast("Copy the URL from your browser bar to share.");
+      }
+      document.body.removeChild(tempInput);
+    };
+
+    // =========================================================================
+    // 7. FILTERED DATA & RENDER DISPATCHER
+    // =========================================================================
+    function getFilteredActivities(includeSandbox = false) {
+      const catFilter = document.getElementById("global-category-filter")?.value || "ALL";
+      return state.activities.filter(a => {
+        if (!includeSandbox && a.scheduledDay === "(unscheduled)") return false;
+        if (state.confirmedFilter === "CONFIRMED" && !a.isConfirmed) return false;
+        if (catFilter !== "ALL" && a.category !== catFilter) return false;
+        return true;
+      });
+    }
+
+    function renderCurrentView() {
+      updateSummaryStrip();
+      if (state.activeTab === "schedule") renderScheduleView();
+      if (state.activeTab === "daymap") initOrUpdateDayMap();
+      if (state.activeTab === "map") initOrUpdateMap();
+      if (state.activeTab === "sandbox") renderSandboxView();
+      if (state.activeTab === "table") renderTableView();
+      lucide.createIcons();
+    }
+
+    function updateSummaryStrip() {
+      const scheduled = state.activities.filter(a => a.scheduledDay !== "(unscheduled)");
+      const sandbox = state.activities.filter(a => a.scheduledDay === "(unscheduled)");
+      const confirmedCount = scheduled.filter(a => a.isConfirmed).length;
+      const flexCount = scheduled.length - confirmedCount;
+
+      const countEl = document.getElementById("summary-counts");
+      if (countEl) countEl.textContent = `${confirmedCount} Confirmed • ${flexCount} Flex`;
+
+      const sandboxEl = document.getElementById("summary-sandbox-count");
+      if (sandboxEl) sandboxEl.textContent = `${sandbox.length} Holiday Ideas`;
+
+      const headerBadge = document.getElementById("header-sandbox-badge");
+      if (headerBadge) headerBadge.textContent = sandbox.length;
+    }
+
+    // =========================================================================
+    // 8. VIEW 1: DAY-BY-DAY SCHEDULE RENDERER
+    // =========================================================================
+    function renderScheduleView() {
+      const container = document.getElementById("view-schedule");
+      if (!container) return;
+
+      const allDays = ["12/10/2026", "12/11/2026", "12/12/2026", "12/13/2026", "12/14/2026"];
+      const visibleDays = state.selectedDay === "ALL" ? allDays : [state.selectedDay];
+      const filtered = getFilteredActivities(false);
+
+      container.innerHTML = visibleDays.map(dayKey => {
+        const theme = DAY_THEMES[dayKey];
+        const items = filtered
+          .filter(a => a.scheduledDay === dayKey)
+          .sort((a, b) => (a.timeSortMinutes || 9999) - (b.timeSortMinutes || 9999));
+
+        const confirmedInDay = items.filter(i => i.isConfirmed).length;
+
+        return `
+          <section class="space-y-3">
+            <!-- Day Header Banner -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-[#FFFDF9] rounded-2xl border-2 ${theme.border} px-4 py-3.5 shadow-2xs">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-xl ${theme.badgeBg} ${theme.badgeText} flex items-center justify-center text-xl shrink-0 shadow-2xs">
+                  ${theme.emoji}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="font-serif text-base sm:text-lg font-extrabold text-[#143628]">${theme.title}</h2>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${theme.lightBg} ${theme.lightText} border ${theme.border}">
+                      ${confirmedInDay} Confirmed / ${items.length} Total
+                    </span>
+                  </div>
+                  <p class="text-xs text-zinc-600 truncate mt-0.5">${theme.subtitle}</p>
+                </div>
+              </div>
+
+              <button onclick="openDayMapFor('${dayKey}', event)" class="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#143628] hover:bg-emerald-900 text-amber-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-2xs transition shrink-0 self-start sm:self-center">
+                <span>🗺️</span>
+                <span>View ${theme.label} Route Map</span>
+              </button>
+            </div>
+
+            <!-- Cards List -->
+            ${items.length === 0 ? `
+              <div class="bg-[#FFFDF9]/80 rounded-2xl border-2 border-dashed border-[#DFD5BE] p-6 text-center text-xs text-zinc-500">
+                No stops match your current filter on ${theme.label}. Try "Show All" or promote an idea from the 🎁 Idea Sandbox!
+              </div>
+            ` : `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                ${items.map(item => renderScheduleCard(item)).join('')}
+              </div>
+            `}
+          </section>
+        `;
+      }).join('');
+    }
+
+    function renderScheduleCard(item) {
+      const catStyle = CATEGORY_STYLES[item.category] || { bg: "bg-zinc-100", text: "text-zinc-800", icon: "map-pin" };
+      const uid = state.currentUser?.uid || "local";
+      const upvotes = Array.isArray(item.upvotes) ? item.upvotes : [];
+      const hasUpvoted = upvotes.some(u => u.startsWith(`${uid}::`) || u === uid);
+      const comments = Array.isArray(item.comments) ? item.comments : [];
+      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.activity + " " + item.address)}`;
+
+      return `
+        <article onclick="openDetailModal('${item.id}')" class="group cursor-pointer rounded-2xl border-2 ${item.isConfirmed ? 'bg-[#FFFDF9] border-[#143628]/25 shadow-xs' : 'bg-[#FFFDF9]/90 border-dashed border-amber-400/80'} p-4 hover:border-[#143628] transition flex flex-col justify-between gap-3">
+          <div class="space-y-2.5">
+            <!-- Top Badges Row -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-[#143628] text-amber-200">
+                  ${escapeHtml(item.confirmedTime)}
+                </span>
+                <button onclick="toggleConfirmedFlag('${item.id}', event)" class="min-h-[28px] px-2.5 py-0.5 rounded-full text-[11px] font-extrabold transition ${item.isConfirmed ? 'bg-emerald-100 text-[#143628] border border-emerald-300' : 'bg-amber-100 text-amber-900 border border-amber-300'}" title="Tap to toggle Confirmed vs Flexible">
+                  ${item.isConfirmed ? '✅ Confirmed' : '✨ Flexible'}
+                </button>
+                <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold ${catStyle.bg} ${catStyle.text}">
+                  ${escapeHtml(item.category)}
+                </span>
+              </div>
+
+              <button onclick="toggleUpvote('${item.id}', event)" class="min-w-[40px] min-h-[36px] px-2.5 rounded-xl border ${hasUpvoted ? 'bg-rose-50 border-rose-300 text-[#B91C1C]' : 'bg-[#F7F1E3] border-[#DFD5BE] text-zinc-600 hover:text-[#B91C1C]'} text-xs font-extrabold inline-flex items-center justify-center gap-1 shrink-0 transition">
+                <span>${hasUpvoted ? '❤️' : '🤍'}</span>
+                <span>${upvotes.length}</span>
+              </button>
+            </div>
+
+            <!-- Title & Address -->
+            <div>
+              <h3 class="text-base font-extrabold text-zinc-900 group-hover:text-[#143628] transition leading-snug">
+                ${escapeHtml(item.activity)}
+              </h3>
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-600 mt-1">
+                <span class="inline-flex items-center gap-1 font-medium">
+                  <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#B91C1C] shrink-0"></i>
+                  <span>${escapeHtml(item.address)}</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${getStatusBadgeStyle(item.reservationStatus)}">
+                  ${escapeHtml(item.reservationStatus)}
+                </span>
+              </div>
+            </div>
+
+            <!-- Notes -->
+            ${item.activityNotes && item.activityNotes !== "(none)" ? `
+              <p class="text-xs text-zinc-700 leading-relaxed">
+                ${escapeHtml(item.activityNotes)}
+              </p>
+            ` : ''}
+
+            <!-- Transit Callout -->
+            ${item.schedulingConstraints && item.schedulingConstraints !== "(none)" ? `
+              <div class="rounded-xl bg-[#F4EFE4] border border-[#E2D8C1] px-3 py-2 text-[11px] font-medium text-zinc-800 flex items-start gap-2">
+                <span class="shrink-0">🚇</span>
+                <span>${escapeHtml(item.schedulingConstraints)}</span>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Card Footer Actions -->
+          <div class="pt-2.5 border-t border-[#EFE8D8] flex items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-2 text-zinc-500 font-semibold">
+              <span>⏱ ${escapeHtml(item.blockDuration || '1.5 hrs')}</span>
+              <span>•</span>
+              <span>💬 ${comments.length} ${comments.length === 1 ? 'note' : 'notes'}</span>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button onclick="moveToSandbox('${item.id}', event)" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold transition" title="Move back to Idea Sandbox">
+                🎁 Sandbox
+              </button>
+              <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#143628] hover:bg-emerald-900 text-amber-200 font-bold inline-flex items-center gap-1 transition">
+                <span>Maps ↗</span>
+              </a>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    // =========================================================================
+    // 9. INTERACTIVE LEAFLET MAPS (DAY MAP, ALL MAP, SANDBOX MAP)
+    // =========================================================================
+    function createStarBaseIcon() {
+      return L.divIcon({
+        className: "moxy-star-icon",
+        html: `<div style="width:34px;height:34px;border-radius:9999px;background:#B91C1C;color:#FDE047;border:2.5px solid #FDE047;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,0.35);">★</div>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 17]
+      });
+    }
+
+    function createNumberedStopIcon(num, hexColor) {
+      return L.divIcon({
+        className: "numbered-stop-icon",
+        html: `<div style="width:28px;height:28px;border-radius:9999px;background:${hexColor};color:#FFFDF9;border:2px solid #FFFDF9;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;box-shadow:0 3px 10px rgba(0,0,0,0.3);">${num}</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+    }
+
+    function createGiftSandboxIcon() {
+      return L.divIcon({
+        className: "gift-sandbox-icon",
+        html: `<div style="width:30px;height:30px;border-radius:9999px;background:#143628;color:#FDE047;border:2px solid #FBBF24;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 3px 10px rgba(0,0,0,0.3);">🎁</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+      });
+    }
+
+    function addTileLayerWithFallback(map) {
+      if (typeof L === "undefined") return;
+      const carto = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        subdomains: "abcd",
+        maxZoom: 19
+      });
+      carto.on("tileerror", () => {
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap contributors",
+          maxZoom: 19
+        }).addTo(map);
+      });
+      carto.addTo(map);
+    }
+
+    window.toggleMobileMapPan = function(mapKey) {
+      state.mapPanUnlocked[mapKey] = !state.mapPanUnlocked[mapKey];
+      const unlocked = state.mapPanUnlocked[mapKey];
+      const btn = document.getElementById(`pan-toggle-${mapKey}`);
+      if (btn) {
+        btn.textContent = unlocked ? "🔓 Map Pan: Active" : "🔒 Page Scroll Safe";
+        btn.className = unlocked
+          ? "min-h-[30px] px-2.5 py-1 rounded-lg bg-white border border-[#DFD5BE] text-[#143628] font-extrabold text-[11px] shadow-2xs"
+          : "min-h-[30px] px-2.5 py-1 rounded-lg bg-[#143628] text-amber-200 font-extrabold text-[11px] shadow-2xs";
+      }
+      const mapRef = mapKey === "dayMap" ? state.dayMapInstance : (mapKey === "allMap" ? state.mapInstance : state.sandboxMapInstance);
+      if (mapRef && mapRef.dragging) {
+        if (unlocked) {
+          mapRef.dragging.enable();
+          if (mapRef.touchZoom) mapRef.touchZoom.enable();
+        } else {
+          mapRef.dragging.disable();
+          if (mapRef.touchZoom) mapRef.touchZoom.disable();
+        }
+      }
+    };
+
+    function initOrUpdateDayMap() {
+      updateSingleMapDayPills();
+      const dayKey = state.selectedSingleMapDay;
+      const theme = DAY_THEMES[dayKey] || DAY_THEMES["12/11/2026"];
+      const stops = getFilteredActivities(false)
+        .filter(a => a.scheduledDay === dayKey)
+        .sort((a, b) => (a.timeSortMinutes || 9999) - (b.timeSortMinutes || 9999));
+
+      const badge = document.getElementById("daymap-stop-badge");
+      if (badge) badge.textContent = `${stops.length} ${stops.length === 1 ? 'Stop' : 'Stops'} on ${theme.label}`;
+
+      // Build Google Maps multi-stop route URL starting from Moxy NYC LES
+      const gmapsLink = document.getElementById("daymap-full-gmaps-link");
+      if (gmapsLink) {
+        if (stops.length === 0) {
+          gmapsLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(HOME_BASE.address)}`;
+        } else {
+          const origin = encodeURIComponent(HOME_BASE.address);
+          const dest = encodeURIComponent(stops[stops.length - 1].address);
+          const waypoints = stops.slice(0, -1).map(s => encodeURIComponent(s.address)).join("|");
+          gmapsLink.href = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}${waypoints ? `&waypoints=${waypoints}` : ''}&travelmode=transit`;
+        }
+      }
+
+      // Render left-side sequential stop deck with automatic leg distance/walk/subway estimates
+      const listEl = document.getElementById("daymap-stops-list");
+      if (listEl) {
+        let prevLat = HOME_BASE.lat;
+        let prevLng = HOME_BASE.lng;
+        let prevName = "Moxy NYC LES";
+
+        const baseHeaderHtml = `
+          <div class="p-3.5 bg-red-50/70 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-7 h-7 rounded-full bg-[#B91C1C] text-amber-300 border-2 border-amber-300 flex items-center justify-center text-sm font-black shrink-0">★</span>
+              <div class="min-w-0">
+                <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#B91C1C]">Home Base</p>
+                <p class="text-xs font-extrabold text-zinc-900 truncate">Moxy NYC Lower East Side</p>
+                <p class="text-[11px] text-zinc-500 truncate">145 Bowery, New York, NY 10002</p>
+              </div>
+            </div>
+            <button onclick="focusDayMapStop('BASE')" class="min-h-[34px] px-2.5 py-1 rounded-lg bg-white border border-[#DFD5BE] text-[11px] font-extrabold text-[#143628] shrink-0">
+              Center ★
+            </button>
+          </div>
+        `;
+
+        if (stops.length === 0) {
+          listEl.innerHTML = baseHeaderHtml + `<div class="p-6 text-center text-xs text-zinc-500">No stops scheduled on ${theme.label} under current filters.</div>`;
+        } else {
+          const cardsHtml = stops.map((stop, idx) => {
+            const legDistMiles = haversineMiles(prevLat, prevLng, stop.lat || HOME_BASE.lat, stop.lng || HOME_BASE.lng);
+            const legEst = formatTransitEstimate(legDistMiles);
+            const fromLabel = prevName;
+
+            prevLat = stop.lat || HOME_BASE.lat;
+            prevLng = stop.lng || HOME_BASE.lng;
+            prevName = stop.activity;
+
+            return `
+              <div onclick="focusDayMapStop('${stop.id}')" class="p-3.5 hover:bg-amber-50/70 cursor-pointer transition space-y-2">
+                <div class="flex items-center gap-1.5 text-[10px] font-bold text-zinc-500 bg-[#F4EFE4] px-2.5 py-1 rounded-lg">
+                  <span>↳ From ${escapeHtml(fromLabel)}:</span>
+                  <span class="text-[#143628] font-extrabold">${legDistMiles.toFixed(1)} mi (${legEst})</span>
+                </div>
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-start gap-2.5 min-w-0">
+                    <span class="w-6 h-6 rounded-full ${theme.badgeBg} ${theme.badgeText} flex items-center justify-center text-xs font-extrabold shrink-0 mt-0.5">${idx + 1}</span>
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] font-extrabold text-[#143628]">${escapeHtml(stop.confirmedTime)}</span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${stop.isConfirmed ? 'bg-emerald-100 text-[#143628]' : 'bg-amber-100 text-amber-900'}">
+                          ${stop.isConfirmed ? 'Confirmed' : 'Flex'}
+                        </span>
+                      </div>
+                      <h4 class="text-xs sm:text-sm font-extrabold text-zinc-900 leading-snug mt-0.5">${escapeHtml(stop.activity)}</h4>
+                      <p class="text-[11px] text-zinc-500 truncate">${escapeHtml(stop.address)}</p>
+                    </div>
+                  </div>
+                  <button onclick="openDetailModal('${stop.id}'); event.stopPropagation();" class="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#F7F1E3] hover:bg-amber-100 border border-[#DFD5BE] text-[11px] font-extrabold text-zinc-800 shrink-0">
+                    Edit
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+          listEl.innerHTML = baseHeaderHtml + cardsHtml;
+        }
+      }
+
+      if (typeof L === "undefined") return;
+      const mapEl = document.getElementById("nyc-day-map");
+      if (!mapEl) return;
+
+      if (!state.dayMapInstance) {
+        state.dayMapInstance = L.map("nyc-day-map", { scrollWheelZoom: false }).setView([HOME_BASE.lat, HOME_BASE.lng], 13);
+        addTileLayerWithFallback(state.dayMapInstance);
+        state.dayMapMarkersLayer = L.layerGroup().addTo(state.dayMapInstance);
+        state.dayMapRoutesLayer = L.layerGroup().addTo(state.dayMapInstance);
+      }
+
+      state.dayMapInstance.invalidateSize();
+      state.dayMapMarkersLayer.clearLayers();
+      state.dayMapRoutesLayer.clearLayers();
+      state.dayMarkersById = {};
+
+      // Plot Moxy LES Home Base Star Marker
+      const baseMarker = L.marker([HOME_BASE.lat, HOME_BASE.lng], { icon: createStarBaseIcon(), zIndexOffset: 1000 })
+        .bindTooltip("★ Home Base: Moxy LES", { direction: "top", offset: [0, -14] })
+        .bindPopup(`<div class="text-xs space-y-1"><p class="font-extrabold text-[#B91C1C]">★ Home Base: Moxy NYC LES</p><p class="text-zinc-600">${HOME_BASE.address}</p></div>`);
+      baseMarker.addTo(state.dayMapMarkersLayer);
+      state.dayMarkersById["BASE"] = baseMarker;
+
+      const routeCoords = [[HOME_BASE.lat, HOME_BASE.lng]];
+      const boundsPoints = [[HOME_BASE.lat, HOME_BASE.lng]];
+
+      stops.forEach((stop, idx) => {
+        const lat = stop.lat || HOME_BASE.lat;
+        const lng = stop.lng || HOME_BASE.lng;
+        routeCoords.push([lat, lng]);
+        boundsPoints.push([lat, lng]);
+
+        const marker = L.marker([lat, lng], { icon: createNumberedStopIcon(idx + 1, theme.hex) })
+          .bindPopup(`
+            <div class="text-xs space-y-1.5 max-w-[220px]">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${theme.badgeBg} ${theme.badgeText}">Stop #${idx + 1} • ${escapeHtml(stop.confirmedTime)}</span>
+              <p class="font-extrabold text-zinc-900 text-sm leading-tight">${escapeHtml(stop.activity)}</p>
+              <p class="text-zinc-600">${escapeHtml(stop.address)}</p>
+              <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.activity + ' ' + stop.address)}" target="_blank" rel="noopener noreferrer" class="inline-block font-extrabold text-[#143628] underline">Open in Google Maps ↗</a>
+            </div>
+          `);
+        marker.addTo(state.dayMapMarkersLayer);
+        state.dayMarkersById[stop.id] = marker;
+      });
+
+      if (routeCoords.length > 1) {
+        L.polyline(routeCoords, {
+          color: theme.hex,
+          weight: 4,
+          opacity: 0.85,
+          dashArray: "8, 8"
+        }).addTo(state.dayMapRoutesLayer);
+      }
+
+      if (boundsPoints.length > 1) {
+        state.dayMapInstance.fitBounds(boundsPoints, { padding: [36, 36], maxZoom: 15 });
+      } else {
+        state.dayMapInstance.setView([HOME_BASE.lat, HOME_BASE.lng], 14);
+      }
+    }
+
+    window.focusDayMapStop = function(id) {
+      if (!state.dayMapInstance || !state.dayMarkersById[id]) return;
+      const m = state.dayMarkersById[id];
+      state.dayMapInstance.setView(m.getLatLng(), 15, { animate: true });
+      m.openPopup();
+    };
+
+    function initOrUpdateMap() {
+      const dayOrder = ["12/10/2026", "12/11/2026", "12/12/2026", "12/13/2026", "12/14/2026"];
+      const visibleDays = state.selectedDay === "ALL" ? dayOrder : [state.selectedDay];
+      const stops = getFilteredActivities(false)
+        .filter(a => visibleDays.includes(a.scheduledDay))
+        .sort((a, b) => {
+          const dDiff = dayOrder.indexOf(a.scheduledDay) - dayOrder.indexOf(b.scheduledDay);
+          if (dDiff !== 0) return dDiff;
+          return (a.timeSortMinutes || 9999) - (b.timeSortMinutes || 9999);
+        });
+
+      const listEl = document.getElementById("map-stops-list");
+      if (listEl) {
+        const baseRow = `
+          <div onclick="focusAllMapStop('BASE')" class="p-3.5 bg-red-50/70 hover:bg-red-100/70 cursor-pointer flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-full bg-[#B91C1C] text-amber-300 border-2 border-amber-300 flex items-center justify-center text-sm font-black shrink-0">★</span>
+            <div class="min-w-0">
+              <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#B91C1C]">Home Base</p>
+              <p class="text-xs font-extrabold text-zinc-900 truncate">Moxy NYC Lower East Side (145 Bowery)</p>
+            </div>
+          </div>
+        `;
+        listEl.innerHTML = baseRow + stops.map(stop => {
+          const theme = DAY_THEMES[stop.scheduledDay] || DAY_THEMES["12/11/2026"];
+          return `
+            <div onclick="focusAllMapStop('${stop.id}')" class="p-3.5 hover:bg-amber-50/70 cursor-pointer transition flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2.5 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background:${theme.hex}"></span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${theme.lightBg} ${theme.lightText}">${theme.label}</span>
+                    <span class="text-[11px] font-extrabold text-zinc-700">${escapeHtml(stop.confirmedTime)}</span>
+                  </div>
+                  <p class="text-xs font-extrabold text-zinc-900 truncate mt-0.5">${escapeHtml(stop.activity)}</p>
+                  <p class="text-[11px] text-zinc-500 truncate">${escapeHtml(stop.address)}</p>
+                </div>
+              </div>
+              <button onclick="openDetailModal('${stop.id}'); event.stopPropagation();" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#F7F1E3] border border-[#DFD5BE] text-[11px] font-extrabold text-zinc-800 shrink-0">
+                Details
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (typeof L === "undefined") return;
+      const mapEl = document.getElementById("nyc-map");
+      if (!mapEl) return;
+
+      if (!state.mapInstance) {
+        state.mapInstance = L.map("nyc-map", { scrollWheelZoom: false }).setView([40.735, -73.99], 12);
+        addTileLayerWithFallback(state.mapInstance);
+        state.mapMarkersLayer = L.layerGroup().addTo(state.mapInstance);
+        state.mapRoutesLayer = L.layerGroup().addTo(state.mapInstance);
+      }
+
+      state.mapInstance.invalidateSize();
+      state.mapMarkersLayer.clearLayers();
+      state.mapRoutesLayer.clearLayers();
+      state.markersById = {};
+
+      const baseMarker = L.marker([HOME_BASE.lat, HOME_BASE.lng], { icon: createStarBaseIcon(), zIndexOffset: 1000 })
+        .bindTooltip("★ Home Base: Moxy LES", { direction: "top", offset: [0, -14] })
+        .bindPopup(`<div class="text-xs"><p class="font-extrabold text-[#B91C1C]">★ Home Base: Moxy NYC LES</p><p class="text-zinc-600">${HOME_BASE.address}</p></div>`);
+      baseMarker.addTo(state.mapMarkersLayer);
+      state.markersById["BASE"] = baseMarker;
+
+      const boundsPoints = [[HOME_BASE.lat, HOME_BASE.lng]];
+
+      visibleDays.forEach(dKey => {
+        const theme = DAY_THEMES[dKey];
+        const dayStops = stops.filter(s => s.scheduledDay === dKey);
+        const poly = [[HOME_BASE.lat, HOME_BASE.lng]];
+
+        dayStops.forEach((stop, idx) => {
+          const lat = stop.lat || HOME_BASE.lat;
+          const lng = stop.lng || HOME_BASE.lng;
+          poly.push([lat, lng]);
+          boundsPoints.push([lat, lng]);
+
+          const m = L.marker([lat, lng], { icon: createNumberedStopIcon(idx + 1, theme.hex) })
+            .bindPopup(`
+              <div class="text-xs space-y-1 max-w-[210px]">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${theme.badgeBg} ${theme.badgeText}">${theme.label} • ${escapeHtml(stop.confirmedTime)}</span>
+                <p class="font-extrabold text-zinc-900">${escapeHtml(stop.activity)}</p>
+                <p class="text-zinc-600">${escapeHtml(stop.address)}</p>
+              </div>
+            `);
+          m.addTo(state.mapMarkersLayer);
+          state.markersById[stop.id] = m;
+        });
+
+        if (poly.length > 1) {
+          L.polyline(poly, { color: theme.hex, weight: 3, opacity: 0.65, dashArray: "6, 6" }).addTo(state.mapRoutesLayer);
+        }
+      });
+
+      if (boundsPoints.length > 1) {
+        state.mapInstance.fitBounds(boundsPoints, { padding: [32, 32], maxZoom: 14 });
+      }
+    }
+
+    window.focusAllMapStop = function(id) {
+      if (!state.mapInstance || !state.markersById[id]) return;
+      const m = state.markersById[id];
+      state.mapInstance.setView(m.getLatLng(), 15, { animate: true });
+      m.openPopup();
+    };
+
+    // =========================================================================
+    // 10. VIEW 4: IDEA SANDBOX, PROXIMITY SORTING & COLLAPSIBLE SANDBOX MAP
+    // =========================================================================
+    window.setSandboxSortMode = function(mode) {
+      state.sandboxSortMode = mode;
+      updateSandboxSortButtons();
+      renderSandboxView();
+    };
+
+    function updateSandboxSortButtons() {
+      const modes = ["votes", "gps", "hotel"];
+      modes.forEach(m => {
+        const btn = document.getElementById(`sbx-sort-${m}`);
+        if (!btn) return;
+        if (state.sandboxSortMode === m) {
+          btn.className = "min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#143628] text-white transition flex items-center gap-1.5";
+        } else {
+          btn.className = "min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#F4EFE4] hover:bg-amber-100 text-zinc-800 border border-[#DFD5BE] transition flex items-center gap-1.5";
+        }
+      });
+    }
+
+    window.sortSandboxByMyLocation = function() {
+      const statusBanner = document.getElementById("sandbox-location-status");
+      if (!navigator.geolocation) {
+        if (statusBanner) {
+          statusBanner.textContent = "GPS not supported on this device—sorting by distance from Moxy NYC LES instead.";
+          statusBanner.classList.remove("hidden");
+        }
+        setSandboxSortMode("hotel");
+        return;
+      }
+
+      if (statusBanner) {
+        statusBanner.textContent = "📍 Locating your device...";
+        statusBanner.classList.remove("hidden");
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          state.userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          state.sandboxSortMode = "gps";
+          updateSandboxSortButtons();
+          if (statusBanner) {
+            statusBanner.textContent = "📍 Sorted by closest walking distance to your current location!";
+          }
+          renderSandboxView();
+          if (state.sandboxMapOpen) initOrUpdateSandboxMap();
+        },
+        () => {
+          if (statusBanner) {
+            statusBanner.textContent = "Location permission unavailable—showing distance from Moxy NYC LES (145 Bowery).";
+          }
+          setSandboxSortMode("hotel");
+        },
+        { enableHighAccuracy: true, timeout: 7000 }
+      );
+    };
+
+    window.toggleSandboxMapPanel = function() {
+      state.sandboxMapOpen = !state.sandboxMapOpen;
+      const box = document.getElementById("sandbox-map-container");
+      const label = document.getElementById("sbx-map-toggle-label");
+      if (state.sandboxMapOpen) {
+        box.classList.remove("hidden");
+        if (label) label.textContent = "Hide Sandbox Map";
+        setTimeout(() => initOrUpdateSandboxMap(), 60);
+      } else {
+        box.classList.add("hidden");
+        if (label) label.textContent = "Show Sandbox Map";
+      }
+    };
+
+    function getSortedSandboxItems() {
+      const raw = state.activities.filter(a => a.scheduledDay === "(unscheduled)");
+      return raw.map(item => {
+        const lat = item.lat || HOME_BASE.lat;
+        const lng = item.lng || HOME_BASE.lng;
+        const distHotel = haversineMiles(HOME_BASE.lat, HOME_BASE.lng, lat, lng);
+        const distMe = state.userCoords ? haversineMiles(state.userCoords.lat, state.userCoords.lng, lat, lng) : null;
+        return { ...item, _distHotel: distHotel, _distMe: distMe };
+      }).sort((a, b) => {
+        if (state.sandboxSortMode === "gps" && a._distMe !== null && b._distMe !== null) {
+          return a._distMe - b._distMe;
+        }
+        if (state.sandboxSortMode === "hotel") {
+          return a._distHotel - b._distHotel;
+        }
+        const vDiff = (b.upvotes?.length || 0) - (a.upvotes?.length || 0);
+        if (vDiff !== 0) return vDiff;
+        return (a.sortOrder || 999) - (b.sortOrder || 999);
+      });
+    }
+
+    function renderSandboxView() {
+      const grid = document.getElementById("sandbox-grid");
+      if (!grid) return;
+      updateSandboxSortButtons();
+
+      const items = getSortedSandboxItems();
+      if (items.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-[#FFFDF9] rounded-2xl border-2 border-dashed border-amber-300 p-10 text-center space-y-2">
+            <p class="text-2xl">🎁</p>
+            <p class="text-sm font-extrabold text-[#143628]">All Sandbox ideas have been promoted to the itinerary!</p>
+            <p class="text-xs text-zinc-500">Tap "+ Add Idea" to stash spontaneous bars, restaurants, or holiday markets here.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const uid = state.currentUser?.uid || "local";
+      grid.innerHTML = items.map(item => {
+        const catStyle = CATEGORY_STYLES[item.category] || { bg: "bg-zinc-100", text: "text-zinc-800" };
+        const upvotes = Array.isArray(item.upvotes) ? item.upvotes : [];
+        const hasUpvoted = upvotes.some(u => u.startsWith(`${uid}::`) || u === uid);
+        const comments = Array.isArray(item.comments) ? item.comments : [];
+        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.activity + " " + item.address)}`;
+
+        const proxBadge = (state.sandboxSortMode === "gps" && item._distMe !== null)
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-900 border border-sky-200">📍 ${item._distMe.toFixed(1)} mi (${formatTransitEstimate(item._distMe)})</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-[#143628] border border-emerald-200">★ ${item._distHotel.toFixed(1)} mi from Moxy</span>`;
+
+        return `
+          <article onclick="openDetailModal('${item.id}')" class="cursor-pointer bg-[#FFFDF9] rounded-2xl border-2 border-[#E6DEC8] hover:border-amber-500 p-4 shadow-2xs transition flex flex-col justify-between gap-3">
+            <div class="space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold ${catStyle.bg} ${catStyle.text}">
+                    ${escapeHtml(item.category)}
+                  </span>
+                  ${proxBadge}
+                </div>
+
+                <button onclick="toggleUpvote('${item.id}', event)" class="min-w-[42px] min-h-[36px] px-2.5 rounded-xl border ${hasUpvoted ? 'bg-rose-50 border-rose-300 text-[#B91C1C]' : 'bg-[#F7F1E3] border-[#DFD5BE] text-zinc-600 hover:text-[#B91C1C]'} text-xs font-extrabold inline-flex items-center justify-center gap-1 shrink-0 transition">
+                  <span>${hasUpvoted ? '❤️' : '🤍'}</span>
+                  <span>${upvotes.length}</span>
+                </button>
+              </div>
+
+              <div>
+                <h3 class="text-base font-extrabold text-zinc-900">${escapeHtml(item.activity)}</h3>
+                <p class="text-xs text-zinc-600 mt-0.5 flex items-center gap-1">
+                  <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#B91C1C] shrink-0"></i>
+                  <span>${escapeHtml(item.address)}</span>
+                </p>
+              </div>
+
+              ${item.activityNotes && item.activityNotes !== "(none)" ? `
+                <p class="text-xs text-zinc-700 leading-relaxed">${escapeHtml(item.activityNotes)}</p>
+              ` : ''}
+
+              ${item.schedulingConstraints && item.schedulingConstraints !== "(none)" ? `
+                <div class="rounded-xl bg-[#F4EFE4] border border-[#E2D8C1] px-3 py-1.5 text-[11px] font-medium text-zinc-700 flex items-start gap-1.5">
+                  <span>🚇</span>
+                  <span>${escapeHtml(item.schedulingConstraints)}</span>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="pt-2.5 border-t border-[#EFE8D8] flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-[11px] text-zinc-500 font-semibold">
+                <span>💬 ${comments.length}</span>
+                <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[#143628] font-extrabold underline">Maps ↗</a>
+              </div>
+
+              <button onclick="openPromoteModal('${item.id}', event)" class="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#143628] hover:bg-emerald-900 text-amber-200 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-2xs transition">
+                <span>🎄</span>
+                <span>Promote to Day →</span>
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      if (state.sandboxMapOpen) {
+        initOrUpdateSandboxMap();
+      }
+    }
+
+    function initOrUpdateSandboxMap() {
+      if (typeof L === "undefined") return;
+      const mapEl = document.getElementById("nyc-sandbox-map");
+      if (!mapEl) return;
+
+      if (!state.sandboxMapInstance) {
+        state.sandboxMapInstance = L.map("nyc-sandbox-map", { scrollWheelZoom: false }).setView([HOME_BASE.lat, HOME_BASE.lng], 12);
+        addTileLayerWithFallback(state.sandboxMapInstance);
+        state.sandboxMapMarkersLayer = L.layerGroup().addTo(state.sandboxMapInstance);
+      }
+
+      state.sandboxMapInstance.invalidateSize();
+      state.sandboxMapMarkersLayer.clearLayers();
+      state.sandboxMarkersById = {};
+
+      const baseMarker = L.marker([HOME_BASE.lat, HOME_BASE.lng], { icon: createStarBaseIcon(), zIndexOffset: 1000 })
+        .bindTooltip("★ Home Base: Moxy LES", { direction: "top", offset: [0, -14] })
+        .bindPopup(`<div class="text-xs"><p class="font-extrabold text-[#B91C1C]">★ Home Base: Moxy NYC LES</p><p class="text-zinc-600">${HOME_BASE.address}</p></div>`);
+      baseMarker.addTo(state.sandboxMapMarkersLayer);
+
+      const boundsPoints = [[HOME_BASE.lat, HOME_BASE.lng]];
+
+      if (state.userCoords) {
+        const gpsLegend = document.getElementById("sbx-gps-legend");
+        if (gpsLegend) gpsLegend.classList.remove("hidden");
+        const gpsIcon = L.divIcon({
+          className: "gps-dot",
+          html: `<div style="width:16px;height:16px;border-radius:9999px;background:#0284C7;border:3px solid #FFFFFF;box-shadow:0 0 10px rgba(2,132,199,0.8);"></div>`,
+          iconSize: [16, 16],
+          iconAnchor: [8, 8]
+        });
+        L.marker([state.userCoords.lat, state.userCoords.lng], { icon: gpsIcon })
+          .bindTooltip("📍 You are here", { direction: "top" })
+          .addTo(state.sandboxMapMarkersLayer);
+        boundsPoints.push([state.userCoords.lat, state.userCoords.lng]);
+      }
+
+      const items = getSortedSandboxItems();
+      items.forEach(item => {
+        const lat = item.lat || HOME_BASE.lat;
+        const lng = item.lng || HOME_BASE.lng;
+        boundsPoints.push([lat, lng]);
+
+        const m = L.marker([lat, lng], { icon: createGiftSandboxIcon() })
+          .bindPopup(`
+            <div class="text-xs space-y-1.5 max-w-[210px]">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-950">🎁 Sandbox Idea</span>
+              <p class="font-extrabold text-zinc-900">${escapeHtml(item.activity)}</p>
+              <p class="text-zinc-600">${escapeHtml(item.address)}</p>
+              <button onclick="openPromoteModal('${item.id}')" class="mt-1 px-2.5 py-1 rounded-lg bg-[#143628] text-amber-200 font-extrabold text-[11px]">Promote to Day →</button>
+            </div>
+          `);
+        m.addTo(state.sandboxMapMarkersLayer);
+        state.sandboxMarkersById[item.id] = m;
+      });
+
+      if (boundsPoints.length > 1) {
+        state.sandboxMapInstance.fitBounds(boundsPoints, { padding: [32, 32], maxZoom: 14 });
+      }
+    }
+
+    // =========================================================================
+    // 11. VIEW 5: SPREADSHEET TABLE VIEW
+    // =========================================================================
+    function renderTableView() {
+      const tbody = document.getElementById("spreadsheet-tbody");
+      if (!tbody) return;
+      const queryStr = (document.getElementById("table-search-input")?.value || "").toLowerCase().trim();
+      const dayOrder = ["12/10/2026", "12/11/2026", "12/12/2026", "12/13/2026", "12/14/2026"];
+
+      const items = getFilteredActivities(true)
+        .filter(a => {
+          if (!queryStr) return true;
+          return (
+            (a.activity || "").toLowerCase().includes(queryStr) ||
+            (a.address || "").toLowerCase().includes(queryStr) ||
+            (a.category || "").toLowerCase().includes(queryStr) ||
+            (a.activityNotes || "").toLowerCase().includes(queryStr)
+          );
+        })
+        .sort((a, b) => {
+          const dDiff = dayOrder.indexOf(a.scheduledDay) - dayOrder.indexOf(b.scheduledDay);
+          if (dDiff !== 0) return dDiff;
+          return (a.timeSortMinutes || 9999) - (b.timeSortMinutes || 9999);
+        });
+
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 px-4 text-center text-zinc-500">No stops match your search or filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = items.map(item => {
+        const theme = DAY_THEMES[item.scheduledDay] || DAY_THEMES["(unscheduled)"];
+        return `
+          <tr onclick="openDetailModal('${item.id}')" class="hover:bg-amber-50/60 cursor-pointer transition">
+            <td class="py-3 px-3.5 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${item.isConfirmed ? 'bg-emerald-100 text-[#143628]' : 'bg-amber-100 text-amber-900'}">
+                ${item.isConfirmed ? '🎄 Confirmed' : '✨ Flexible'}
+              </span>
+            </td>
+            <td class="py-3 px-3.5 whitespace-nowrap font-bold text-zinc-800">${theme.label}</td>
+            <td class="py-3 px-3.5 whitespace-nowrap font-extrabold text-[#143628]">${escapeHtml(item.confirmedTime)}</td>
+            <td class="py-3 px-3.5 font-extrabold text-zinc-900">${escapeHtml(item.activity)}</td>
+            <td class="py-3 px-3.5 whitespace-nowrap text-zinc-600 font-medium">${escapeHtml(item.category)}</td>
+            <td class="py-3 px-3.5 text-zinc-600">${escapeHtml(item.address)}</td>
+            <td class="py-3 px-3.5 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${getStatusBadgeStyle(item.reservationStatus)}">
+                ${escapeHtml(item.reservationStatus)}
+              </span>
+            </td>
+            <td class="py-3 px-3.5 text-zinc-600 max-w-xs truncate">${escapeHtml(item.activityNotes === '(none)' ? '' : item.activityNotes)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 12. DETAIL / EDIT / COMMENT MODAL
+    // =========================================================================
+    window.openDetailModal = function(activityId) {
+      const item = state.activities.find(a => a.id === activityId);
+      if (!item) return;
+      state.openModalActivityId = activityId;
+      renderDetailModalContent(item);
+      document.getElementById("detail-modal").classList.remove("hidden");
+      lucide.createIcons();
+    };
+
+    window.closeDetailModal = function() {
+      state.openModalActivityId = null;
+      document.getElementById("detail-modal").classList.add("hidden");
+    };
+
+    function renderDetailModalContent(item) {
+      const body = document.getElementById("detail-modal-body");
+      if (!body) return;
+      const comments = Array.isArray(item.comments) ? item.comments : [];
+      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.activity + " " + item.address)}`;
+
+      body.innerHTML = `
+        <div class="flex items-start justify-between gap-3 border-b border-[#E6DEC8] pb-3.5">
+          <div>
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">🎄 Edit Stop & Group Notes</span>
+            <h3 class="font-serif text-lg sm:text-xl font-extrabold text-[#143628] mt-0.5">${escapeHtml(item.activity)}</h3>
+          </div>
+          <button onclick="closeDetailModal()" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-zinc-500 hover:text-zinc-900 rounded-xl">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <form onsubmit="saveActivityEdits('${item.id}', event)" class="space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-extrabold text-zinc-700 mb-1">Venue / Activity Title</label>
+              <input type="text" id="edit-title" value="${escapeHtml(item.activity)}" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-extrabold text-zinc-700 mb-1">Category</label>
+              <select id="edit-category" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm font-semibold">
+                ${["Breakfast", "Lunch", "Dinner", "Cocktails", "Sightseeing", "Shopping", "Entertainment", "Free time", "Travel/logistics"].map(cat =>
+                  `<option value="${cat}" ${item.category === cat ? 'selected' : ''}>${cat}</option>`
+                ).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-extrabold text-zinc-700 mb-1">Status</label>
+              <select id="edit-confirmed" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm font-bold">
+                <option value="true" ${item.isConfirmed ? 'selected' : ''}>✅ Confirmed</option>
+                <option value="false" ${!item.isConfirmed ? 'selected' : ''}>✨ Flexible / Idea</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-extrabold text-zinc-700 mb-1">Day</label>
+              <select id="edit-day" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm font-bold">
+                <option value="12/10/2026" ${item.scheduledDay === '12/10/2026' ? 'selected' : ''}>Thu 12/10</option>
+                <option value="12/11/2026" ${item.scheduledDay === '12/11/2026' ? 'selected' : ''}>Fri 12/11</option>
+                <option value="12/12/2026" ${item.scheduledDay === '12/12/2026' ? 'selected' : ''}>Sat 12/12</option>
+                <option value="12/13/2026" ${item.scheduledDay === '12/13/2026' ? 'selected' : ''}>Sun 12/13</option>
+                <option value="12/14/2026" ${item.scheduledDay === '12/14/2026' ? 'selected' : ''}>Mon 12/14</option>
+                <option value="(unscheduled)" ${item.scheduledDay === '(unscheduled)' ? 'selected' : ''}>🎁 Sandbox Bucket</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-extrabold text-zinc-700 mb-1">Time / Slot</label>
+              <input type="text" id="edit-time" value="${escapeHtml(item.confirmedTime)}" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm font-bold" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-extrabold text-zinc-700 mb-1">Street Address</label>
+              <input type="text" id="edit-address" value="${escapeHtml(item.address)}" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-extrabold text-zinc-700 mb-1">Booking Status</label>
+              <input type="text" id="edit-status" value="${escapeHtml(item.reservationStatus)}" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-extrabold text-zinc-700 mb-1">Transit / Logistics Details</label>
+            <input type="text" id="edit-transit" value="${escapeHtml(item.schedulingConstraints === '(none)' ? '' : item.schedulingConstraints)}" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-extrabold text-zinc-700 mb-1">Vibe / Menu Notes</label>
+            <textarea id="edit-notes" rows="2" class="w-full px-3 py-2 rounded-xl border border-[#DFD5BE] bg-white text-sm">${escapeHtml(item.activityNotes === '(none)' ? '' : item.activityNotes)}</textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <div class="flex items-center gap-2">
+              <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[40px] px-3 py-2 rounded-xl bg-[#F4EFE4] border border-[#DFD5BE] text-xs font-extrabold text-[#143628] inline-flex items-center gap-1">
+                <span>Google Maps ↗</span>
+              </a>
+              ${item.id.startsWith("custom-") ? `
+                <button type="button" onclick="deleteCustomActivity('${item.id}')" class="min-h-[40px] px-3 py-2 rounded-xl bg-red-50 text-[#B91C1C] border border-red-200 text-xs font-extrabold">
+                  Delete
+                </button>
+              ` : ''}
+            </div>
+            <button type="submit" class="min-h-[44px] px-5 py-2 rounded-xl bg-[#143628] hover:bg-emerald-900 text-white text-xs sm:text-sm font-extrabold transition">
+              Save Updates
+            </button>
+          </div>
+        </form>
+
+        <!-- Group Comments Section -->
+        <div class="pt-4 border-t border-[#E6DEC8] space-y-3">
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-zinc-600">💬 Group Notes & Chat (${comments.length})</h4>
+          <div class="space-y-2 max-h-40 overflow-y-auto">
+            ${comments.length === 0 ? `<p class="text-xs text-zinc-500">No group notes yet—drop a tip below!</p>` : comments.map(c => `
+              <div class="rounded-xl bg-[#F7F1E3] border border-[#E6DEC8] px-3 py-2 text-xs">
+                <div class="flex items-center justify-between text-[10px] font-extrabold text-[#143628]">
+                  <span>${escapeHtml(c.authorName || 'Elf')}</span>
+                  <span class="text-zinc-400">${new Date(c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                </div>
+                <p class="text-zinc-800 mt-0.5">${escapeHtml(c.text)}</p>
+              </div>
+            `).join('')}
+          </div>
+
+          <form onsubmit="addCommentToActivity('${item.id}', event)" class="flex items-center gap-2">
+            <input type="text" id="comment-input-${item.id}" placeholder="Post a note as ${escapeHtml(state.userName)}..." class="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl border border-[#DFD5BE] bg-white text-xs sm:text-sm" />
+            <button type="submit" class="min-h-[44px] px-4 py-2 rounded-xl bg-[#B91C1C] text-white text-xs font-extrabold shrink-0">
+              Post
+            </button>
+          </form>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 13. HELPERS (HAVERSINE DISTANCE, TIME PARSER, COORD INFERENCE, TOAST)
+    // =========================================================================
+    function haversineMiles(lat1, lon1, lat2, lon2) {
+      const toRad = deg => (deg * Math.PI) / 180;
+      const R = 3958.8;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatTransitEstimate(miles) {
+      if (miles <= 0.8) {
+        const mins = Math.max(2, Math.round(miles * 20));
+        return `~${mins} min walk`;
+      }
+      const subwayMins = Math.max(8, Math.round(miles * 4.5 + 6));
+      return `~${subwayMins} min subway/cab`;
+    }
+
+    function parseTimeToMinutes(timeStr) {
+      if (!timeStr) return 15 * 60;
+      const lower = timeStr.toLowerCase();
+      if (lower.includes("morning") || lower.includes("breakfast")) return 10 * 60;
+      if (lower.includes("noon")) return 12 * 60;
+      if (lower.includes("afternoon")) return 14 * 60;
+      if (lower.includes("dusk") || lower.includes("sunset")) return 16 * 60 + 30;
+      if (lower.includes("dinner")) return 20 * 60;
+      if (lower.includes("late")) return 23 * 60 + 30;
+
+      const match = lower.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
+      if (!match) return 15 * 60;
+      let hrs = parseInt(match[1], 10);
+      const mins = match[2] ? parseInt(match[2], 10) : 0;
+      const meridiem = match[3];
+
+      if (meridiem === "pm" && hrs < 12) hrs += 12;
+      if (meridiem === "am" && hrs === 12) hrs = 24;
+      if (!meridiem && hrs >= 1 && hrs <= 7) hrs += 12;
+      return hrs * 60 + mins;
+    }
+
+    function inferNycCoords(text) {
+      const t = (text || "").toLowerCase();
+      if (t.includes("brooklyn") || t.includes("atlantic") || t.includes("smith st")) return { lat: 40.6869, lng: -73.9885 };
+      if (t.includes("fidi") || t.includes("pine") || t.includes("seaport") || t.includes("wall")) return { lat: 40.7066, lng: -74.0065 };
+      if (t.includes("soho") || t.includes("crosby") || t.includes("mercer")) return { lat: 40.7233, lng: -73.9985 };
+      if (t.includes("west village") || t.includes("bleecker") || t.includes("w 3rd")) return { lat: 40.7318, lng: -74.0027 };
+      if (t.includes("east village") || t.includes("9th") || t.includes("st marks") || t.includes("1st ave")) return { lat: 40.7268, lng: -73.9845 };
+      if (t.includes("flatiron") || t.includes("22nd") || t.includes("23rd") || t.includes("gramercy")) return { lat: 40.7405, lng: -73.9895 };
+      if (t.includes("midtown") || t.includes("42nd") || t.includes("45th") || t.includes("5th ave") || t.includes("bryant")) return { lat: 40.7555, lng: -73.9835 };
+      if (t.includes("upper east") || t.includes("75th") || t.includes("76th") || t.includes("carlyle")) return { lat: 40.7715, lng: -73.9595 };
+      if (t.includes("central park") || t.includes("wollman")) return { lat: 40.7678, lng: -73.9744 };
+      return { lat: 40.7191, lng: -73.9942 };
+    }
+
+    function getStatusBadgeStyle(status) {
+      const s = (status || "").toLowerCase();
+      if (s.includes("booked") || s.includes("confirmed")) return "bg-emerald-100 text-[#143628] border border-emerald-200";
+      if (s.includes("walk-in") || s.includes("resy")) return "bg-purple-100 text-purple-900 border border-purple-200";
+      return "bg-zinc-100 text-zinc-700 border border-zinc-200";
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function showToast(msg, type = "info") {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+      const el = document.createElement("div");
+      el.className = `px-4 py-3 rounded-2xl shadow-lg border-2 text-xs font-extrabold transition-all duration-300 ${
+        type === "error"
+          ? "bg-[#B91C1C] text-white border-red-300"
+          : "bg-[#143628] text-amber-200 border-amber-300"
+      }`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 14. IMMEDIATE FIRST-PAINT RENDER + BACKGROUND FIREBASE CONNECT
+    // =========================================================================
+    renderCurrentView();
+    initSnowfall();
+    initFirebaseBackground();
+  </script>
+</body>
+</html>
