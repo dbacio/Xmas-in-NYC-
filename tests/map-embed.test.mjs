@@ -7,7 +7,7 @@ import vm from "node:vm";
 const HTML = fs.readFileSync(path.resolve(process.cwd(), "index.html"), "utf8");
 const SCRIPT = [...HTML.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].at(-1)[1];
 
-function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https:", items = null } = {}) {
+function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https:", items = null, geolocation = null, permissionState = null } = {}) {
   const byId = new Map();
   const clicks = [];
   const maps = [];
@@ -48,7 +48,7 @@ function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https
     map() {
       const onces = new Map();
       const m = {
-        tileLayers: [], removedLayers: [], markers: [], polylines: [],
+        tileLayers: [], removedLayers: [], markers: [], polylines: [], circles: [], fitBoundsCalls: [],
         zoom: 13, center: { lat: 40.7195, lng: -73.9939 }, flying: false, flyCancelled: false, removed: false,
         on() { return m; },
         once(ev, fn) { onces.set(ev, [...(onces.get(ev) || []), fn]); return m; },
@@ -56,7 +56,7 @@ function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https
         getZoom: () => m.zoom,
         getCenter: () => m.center,
         setView() { return m; },
-        fitBounds() { return m; },
+        fitBounds(pts) { m.fitBoundsCalls.push(pts); return m; },
         flyTo(ll, z) { m.flying = true; m.target = { ll, z }; return m; },
         finishFlyTo() {
           m.flying = false;
@@ -88,6 +88,8 @@ function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https
       const mk = {
         latLng: { lat: ll[0], lng: ll[1] }, options, popupHtml: "", popupOpenCount: 0,
         bindPopup(html) { mk.popupHtml = html; return mk; },
+        setPopupContent(html) { mk.popupHtml = html; return mk; },
+        setLatLng(next) { mk.latLng = { lat: next[0], lng: next[1] }; return mk; },
         bindTooltip() { return mk; },
         on() { return mk; },
         getLatLng: () => mk.latLng,
@@ -95,6 +97,10 @@ function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https
         addTo(m) { mapRef = m; m.markers.push(mk); return mk; }
       };
       return mk;
+    },
+    circle(ll, options) {
+      const c = { latLng: ll, options, setLatLng(next) { c.latLng = next; return c; }, setRadius(r) { c.options.radius = r; return c; }, addTo(m) { m.circles.push(c); return c; } };
+      return c;
     },
     polyline(latlngs, options) {
       return { latlngs, options, addTo(m) { m.polylines.push(this); return this; } };
@@ -114,6 +120,9 @@ function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https
     removeChild(node) { node.parentNode = null; }
   };
 
+  const nav = {};
+  if (geolocation) nav.geolocation = geolocation;
+  if (permissionState) nav.permissions = { query: () => Promise.resolve({ state: permissionState }) };
   const store = new Map(items ? [["cult_leaders_nyc_2026_v7", JSON.stringify(items)]] : []);
   vm.runInContext(SCRIPT, vm.createContext({
     window: win,
@@ -125,7 +134,7 @@ function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https
       addEventListener: (t, fn) => { if (t === "click") clicks.push(fn); }
     },
     localStorage: { getItem: (k) => store.get(k) || null, setItem: (k, v) => store.set(k, String(v)) },
-    navigator: {}, console,
+    navigator: nav, console,
     setTimeout(fn) { const t = { fn, cleared: false }; timers.push(t); return timers.length; },
     clearTimeout(id) { if (timers[id - 1]) timers[id - 1].cleared = true; },
     requestAnimationFrame: (fn) => fn(),
@@ -228,4 +237,69 @@ test("Sidebar flyTo waits for moveend before openPopup and popup HTML escapes XS
   m.finishFlyTo();
   assert.equal(pin.popupOpenCount, 1);
   assert.equal(m.flyCancelled, false);
+});
+
+test("Maps show live current location (no cold prompt), accuracy ring, watchPosition updates, and sane fitBounds", async () => {
+  let geoCalls = 0;
+  let watchCb = null;
+  const app = bootApp({
+    permissionState: "prompt",
+    geolocation: {
+      getCurrentPosition(ok) { geoCalls++; ok({ coords: { latitude: 40.728, longitude: -73.991, accuracy: 25 } }); },
+      watchPosition(ok) { watchCb = ok; return 1; }
+    }
+  });
+  app.click("switch-tab", { "data-tab": "daymap" });
+  await Promise.resolve();
+  assert.equal(geoCalls, 0, "must not cold-prompt when permission is prompt");
+
+  // Clicking My Location locates user, renders GPS dot + accuracy ring, and flies to user
+  app.click("locate-me", { "data-target": "day" });
+  const m = app.maps[0];
+  const gps = m.markers.find((mk) => mk.options.icon.html.includes("leaflet-pin-gps"));
+  assert.ok(gps, "Day Map should render current location GPS marker");
+  assert.equal(m.circles.length, 1);
+  assert.equal(m.flying, true);
+
+  // Live watchPosition updates marker in place without recreating map
+  watchCb({ coords: { latitude: 40.731, longitude: -73.989, accuracy: 18 } });
+  assert.equal(app.maps.length, 1);
+  assert.deepEqual(gps.getLatLng(), { lat: 40.731, lng: -73.989 });
+
+  // Distant non-NYC coords don't distort NYC fitBounds
+  watchCb({ coords: { latitude: 37.7749, longitude: -122.4194, accuracy: 20 } });
+  app.click("fit-live-map", { "data-target": "day" });
+  assert.equal(m.fitBoundsCalls.at(-1).some(([lat]) => Math.abs(lat - 37.7749) < 0.01), false);
+});
+
+test("Google Maps links use clean venue/address queries, exact coordinates for vague/ordinal stops, and valid multi-stop routes", () => {
+  const app = bootApp();
+  // Ordinal street intersection ("42nd St & 6th Ave") falls back to exact coordinates
+  assert.match(app.byId.get("view-schedule").innerHTML, /query=40\.753600%2C-73\.983200/);
+
+  app.click("switch-tab", { "data-tab": "daymap" });
+  const m = app.maps[0];
+
+  // Home Base strips "★ Home Base:" noise
+  assert.match(m.markers[0].popupHtml, /query=Moxy%20NYC%20Lower%20East%20Side%2C%20145%20Bowery/);
+  assert.doesNotMatch(m.markers[0].popupHtml, /Home%20Base/);
+  // Street-addressed stop strips "(Cabinet)" parenthetical
+  const miracle = m.markers.find((mk) => mk.popupHtml.includes("Miracle on 9th Street"));
+  assert.match(miracle.popupHtml, /query=Miracle%20on%209th%20Street%2C%20649%20E%209th%20St%2C%20New%20York%2C%20NY%2010009/);
+  // Stop without a street number ("Fifth Ave & W 49th St") uses exact coordinates instead of broken search text
+  const windows = m.markers.find((mk) => mk.popupHtml.includes("Fifth Avenue windows"));
+  assert.match(windows.popupHtml, /query=40\.758500%2C-73\.978600/);
+  // Street-addressed stop searches by venue + address
+  const indienne = m.markers.find((mk) => mk.popupHtml.includes("Indienne"));
+  assert.match(indienne.popupHtml, /query=Indienne%2C%20515%20W%2038th%20St%2C%20New%20York%2C%20NY%2010018/);
+  // Multi-stop Day Map route encodes waypoints with %7C and uses walking mode (not broken transit+waypoints)
+  const dayHtml = app.byId.get("view-daymap").innerHTML;
+  assert.match(dayHtml, /google\.com\/maps\/dir\/\?api=1&amp;origin=.*&amp;waypoints=.*%7C.*&amp;travelmode=walking/);
+
+  // User-added stop without street number searches by venue + neighborhood instead of coarse inferred coords
+  const customApp = bootApp({
+    items: [{ id: "custom-1", day: "12/11/2026", time: "3:00 PM", mins: 900, confirmed: true, category: "Drinks", title: "Dead Rabbit", address: "FiDi", lat: 40.7064, lng: -74.0065, coordsInferred: true, votes: 1, comments: [] }]
+  });
+  customApp.click("switch-tab", { "data-tab": "daymap" });
+  assert.match(customApp.maps[0].markers[1].popupHtml, /query=Dead%20Rabbit%2C%20FiDi/);
 });
