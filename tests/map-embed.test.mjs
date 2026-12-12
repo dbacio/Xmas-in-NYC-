@@ -125,7 +125,9 @@ function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https
   if (permissionState) nav.permissions = { query: () => Promise.resolve({ state: permissionState }) };
   const store = new Map(items ? [["cult_leaders_nyc_2026_v8", JSON.stringify(items)]] : []);
   if (legacyStore) {
-    for (const [k, v] of Object.entries(legacyStore)) store.set(k, JSON.stringify(v));
+    for (const [k, v] of Object.entries(legacyStore)) {
+      store.set(k, typeof v === "string" ? v : JSON.stringify(v));
+    }
   }
   vm.runInContext(SCRIPT, vm.createContext({
     window: win,
@@ -310,8 +312,11 @@ test("Google Maps links use clean venue/address queries, exact coordinates for v
 test("Baseline reflects Indienne 9:00 PM, unconfirmed Love Thy Neighbor, NR ramen/cocktails, La Dong Sat lunch, and v7/v6->v8 migration", () => {
   const app = bootApp();
   const sched = app.byId.get("view-schedule").innerHTML;
-
   const cards = sched.split("</article>");
+
+  // Summary counts reflect 12 Confirmed • 13 Flex and 9 Sandbox Ideas
+  assert.equal(app.byId.get("stat-schedule-summary").textContent, "12 Confirmed • 13 Flex");
+  assert.equal(app.byId.get("stat-sandbox-summary").textContent, "9 Ideas");
 
   // Indienne updated to 9:00 PM (not 9:30 PM)
   const indienneCard = cards.find((c) => c.includes('<h3 class="stop-title">Indienne</h3>')) || "";
@@ -323,32 +328,71 @@ test("Baseline reflects Indienne 9:00 PM, unconfirmed Love Thy Neighbor, NR rame
   assert.match(nrCard, /Japanese ramen/i);
   assert.doesNotMatch(nrCard, /French/i);
 
-  // La Dong is scheduled on Saturday 12/12 at 11 E 17th St
+  // La Dong replaces Flexible Brooklyn lunch on Saturday 12/12 at 11 E 17th St
   app.click("select-day", { "data-day": "12/12/2026" });
   const satHtml = app.byId.get("view-schedule").innerHTML;
   assert.match(satHtml, /La Dong/);
+  assert.doesNotMatch(satHtml, /Flexible Brooklyn lunch/);
   assert.match(satHtml, /11 E 17th St, New York, NY 10003/);
   assert.match(satHtml, /query=La%20Dong%2C%2011%20E%2017th%20St%2C%20New%20York%2C%20NY%2010003/);
+  assert.ok(satHtml.indexOf("La Dong") < satHtml.indexOf("Brooklyn Heights historic stroll"));
 
-  // Love Thy Neighbor is unconfirmed and filtered out under Confirmed Only
+  // Love Thy Neighbor is unconfirmed, without contradictory "Booked" note, and filtered out under Confirmed Only
+  const ltnCard = cards.find((c) => c.includes('<h3 class="stop-title">Love Thy Neighbor</h3>')) || "";
+  assert.doesNotMatch(ltnCard, /Reservation:\s*Booked/i);
   assert.match(satHtml, /Love Thy Neighbor/);
   app.click("set-status-filter", { "data-status": "CONFIRMED" });
   assert.doesNotMatch(app.byId.get("view-schedule").innerHTML, /Love Thy Neighbor/);
 
-  // Migration from v7 preserves comments, votes, custom stops, and commented dropped stops
-  const migrated = bootApp({
+  // Migration from v7 preserves votes/comments/custom stops, overrides stale v7 status/time with v8,
+  // moves commented dropped stops to Sandbox, and drops uncommented removed stops
+  const migratedV7 = bootApp({
     legacyStore: {
       cult_leaders_nyc_2026_v7: [
+        { id: "fri-5", time: "9:30 PM", mins: 1290, votes: 9, comments: [] },
+        { id: "sat-3", confirmed: true, votes: 5, comments: [] },
         { id: "sat-4", votes: 11, comments: [{ author: "Sam", text: "get yuzu ramen" }] },
         { id: "sat-lunch", day: "12/12/2026", title: "Flexible Brooklyn lunch", votes: 2, comments: [{ author: "Sam", text: "backup idea" }] },
+        { id: "dropped-no-comment", day: "12/12/2026", title: "Old Placeholder", votes: 1, comments: [] },
         { id: "custom-99", day: "12/12/2026", time: "2:00 PM", mins: 840, confirmed: false, category: "Drinks", title: "Attaboy", address: "134 Eldridge St", lat: 40.7188, lng: -73.9913, votes: 3, comments: [] }
+      ],
+      cult_leaders_nyc_2026_v6: [
+        { id: "sat-4", votes: 99, comments: [{ author: "Old", text: "from v6" }] }
       ]
     }
   });
-  const migSched = migrated.byId.get("view-schedule").innerHTML;
-  assert.match(migSched, /Attaboy/);
-  assert.match(migSched, /La Dong/);
-  assert.match(migSched, /<span>11<\/span>/);
-  // Commented dropped sat-lunch moved to Sandbox (9 baseline + 1 migrated = 10)
-  assert.equal(migrated.byId.get("sandbox-count-chip").textContent, "10");
+  const migCards = migratedV7.byId.get("view-schedule").innerHTML.split("</article>");
+  const migIndienne = migCards.find((c) => c.includes('<h3 class="stop-title">Indienne</h3>')) || "";
+  assert.match(migIndienne, /9:00 PM/, "v8 baseline time must override legacy v7 time");
+  const migNr = migCards.find((c) => c.includes('<h3 class="stop-title">NR</h3>')) || "";
+  assert.match(migNr, /<span>11<\/span>/, "v7 votes must take precedence over v6");
+  assert.match(migNr, /<span>\(1\)<\/span>/, "v7 comment count must migrate onto NR");
+  assert.match(migratedV7.byId.get("view-schedule").innerHTML, /Attaboy/);
+  assert.match(migratedV7.byId.get("view-schedule").innerHTML, /La Dong/);
+  // Verify commented dropped sat-lunch moved to Sandbox (and uncommented dropped stop did not)
+  assert.equal(migratedV7.byId.get("sandbox-count-chip").textContent, "10");
+  migratedV7.click("open-sandbox");
+  const sbxHtml = migratedV7.byId.get("modal-root").innerHTML;
+  assert.match(sbxHtml, /Flexible Brooklyn lunch/);
+  assert.doesNotMatch(sbxHtml, /Old Placeholder/);
+
+  // Fallback from corrupted v7 to valid v6 preserves v6 comments/votes/custom stops
+  const migratedV6Fallback = bootApp({
+    legacyStore: {
+      cult_leaders_nyc_2026_v7: "{corrupted-json",
+      cult_leaders_nyc_2026_v6: [
+        { id: "sat-4", votes: 14, comments: [{ author: "Alex", text: "v6 note" }] },
+        { id: "custom-v6", day: "12/12/2026", time: "3:00 PM", mins: 900, confirmed: false, category: "Drinks", title: "Death & Co", address: "433 E 6th St", lat: 40.7259, lng: -73.9846, votes: 4, comments: [] }
+      ]
+    }
+  });
+  const v6Sched = migratedV6Fallback.byId.get("view-schedule").innerHTML;
+  const v6Nr = v6Sched.split("</article>").find((c) => c.includes('<h3 class="stop-title">NR</h3>')) || "";
+  assert.match(v6Nr, /<span>14<\/span>/);
+  assert.match(v6Nr, /<span>\(1\)<\/span>/);
+  assert.match(v6Sched, /Death &amp; Co/);
+
+  // Reset modal reflects actual baseline sandbox count dynamically (9, not hardcoded 10)
+  app.click("open-reset-modal");
+  assert.match(app.byId.get("modal-root").innerHTML, /all 9 Idea Sandbox items/);
 });

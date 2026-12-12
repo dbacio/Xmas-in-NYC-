@@ -1398,11 +1398,11 @@
 
         // SAT 12/12
         { id: "sat-coffee", day: "12/12/2026", time: "Brunch/Lunch", mins: 630, confirmed: false, category: "Dining", title: "Coffee & Snack near the hotel", address: "Lower East Side (near hotel), New York, NY 10002", lat: 40.7205, lng: -73.9925, transit: "Walk from Moxy LES", notes: "Venue flexible. No timed commitment until heading to lunch.", votes: 0, comments: [] },
-        { id: "sat-ladong", day: "12/12/2026", time: "Lunch", mins: 750, confirmed: false, category: "Dining", title: "La Dong", address: "11 E 17th St, New York, NY 10003", lat: 40.7376, lng: -73.9912, transit: "B/D/F/M or N/Q/R/W to 14th St–Union Sq (~15 min from Moxy LES)", notes: "Desired Saturday lunch — Michelin Bib Gourmand Vietnamese just off Union Square.", votes: 0, comments: [] },
-        { id: "sat-heights", day: "12/12/2026", time: "Afternoon", mins: 840, confirmed: false, category: "Activity", title: "Brooklyn Heights historic stroll", address: "Brooklyn Heights, Brooklyn, NY 11201", lat: 40.6960, lng: -73.9955, transit: "", notes: "One deliberate longer stroll: compact loop of historic residential streets. Brief Promenade detour only if weather cooperates. District’s 19th-century architecture meets the history interest without a museum commitment.", votes: 0, comments: [] },
+        { id: "sat-ladong", day: "12/12/2026", time: "Lunch", mins: 750, confirmed: false, category: "Dining", title: "La Dong", address: "11 E 17th St, New York, NY 10003", lat: 40.7376, lng: -73.9912, transit: "N/Q/R/W from Canal/Prince St or 6 from Spring St to 14th St–Union Sq (~15 min from Moxy LES)", notes: "Desired Saturday lunch — Michelin Bib Gourmand Vietnamese just off Union Square.", votes: 0, comments: [] },
+        { id: "sat-heights", day: "12/12/2026", time: "Afternoon", mins: 840, confirmed: false, category: "Activity", title: "Brooklyn Heights historic stroll", address: "Brooklyn Heights, Brooklyn, NY 11201", lat: 40.6960, lng: -73.9955, transit: "4/5 from 14th St–Union Sq to Borough Hall, or 2/3 to Clark St", notes: "One deliberate longer stroll: compact loop of historic residential streets. Brief Promenade detour only if weather cooperates. District’s 19th-century architecture meets the history interest without a museum commitment.", votes: 0, comments: [] },
         { id: "sbx-4", day: "12/12/2026", time: "Afternoon", mins: 900, confirmed: false, category: "Shopping", title: "Atlantic Avenue design shopping", address: "372 Atlantic Ave, Brooklyn, NY 11217", lat: 40.6874, lng: -73.9854, transit: "Short walk or taxi from Brooklyn Heights", notes: "Prioritize The Primary Essentials for home objects and Collier West for vintage furnishings, decorative pieces, and jewelry. Clustered shops fit interests better than a broad weekend shopping circuit.", votes: 4, comments: [] },
         { id: "sat-2", day: "12/12/2026", time: "4:00 PM", mins: 960, confirmed: true, category: "Drinks", title: "schmuck.", address: "97 First Ave, East Village, NY 10003", lat: 40.7265, lng: -73.9866, transit: "F train back to 2nd Ave, or 12 min walk from Moxy", notes: "Avant-garde culinary cocktails with irreverent twists, clarified fizzy slushies, bold creative bar bites. Walk-ins encouraged; high-energy hip-hop soundtrack. · Reservation: Walk-ins", votes: 6, comments: [] },
-        { id: "sat-3", day: "12/12/2026", time: "5:00 PM", mins: 1020, confirmed: false, category: "Drinks", title: "Love Thy Neighbor", address: "55 Christopher St, New York, NY 10014", lat: 40.7336, lng: -74.0021, transit: "West Village — about 30 min walk or a short taxi from schmuck.", notes: "Reserve the Brooklyn cocktail destination rather than attempting a Saturday-night bar crawl. Reservations recommended per supplied itinerary. · Reservation: Booked", votes: 5, comments: [] },
+        { id: "sat-3", day: "12/12/2026", time: "5:00 PM", mins: 1020, confirmed: false, category: "Drinks", title: "Love Thy Neighbor", address: "55 Christopher St, New York, NY 10014", lat: 40.7336, lng: -74.0021, transit: "West Village — about 30 min walk or a short taxi from schmuck.", notes: "West Village cocktail bar — reservations recommended. · Reservation: Flexible / unconfirmed", votes: 5, comments: [] },
         { id: "sat-4", day: "12/12/2026", time: "9:00 PM", mins: 1260, confirmed: true, category: "Dining", title: "NR", address: "339 E 75th St, Upper East Side, NY 10021", lat: 40.7703, lng: -73.9562, transit: "Q train to 72nd St or 6 train to 77th St", notes: "Japanese ramen & inventive craft cocktails (~75–90 min). · Reservation: Booked", votes: 6, comments: [] },
         { id: "sat-5", day: "12/12/2026", time: "11:55 PM", mins: 1435, confirmed: true, category: "Nightlife", title: "Comedy Show @ Comedy Cellar network", address: "130 W 3rd St, Greenwich Village, NY 10012", lat: 40.7307, lng: -74.0009, transit: "F/M train to W 4th St — arrive early for seating", notes: "Fri or Sat will have best quality comics. Line ups announced 7 days ahead. · Reservation: Needed", votes: 7, comments: [] },
 
@@ -1579,20 +1579,23 @@
       function parseTimeMinutes(str) {
         if (!str) return 900;
         var s = str.toLowerCase();
-        if (s.indexOf("morning") !== -1) return 570;
-        if (s.indexOf("noon") !== -1) return 720;
+        var m = s.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
+        if (m) {
+          var h = parseInt(m[1], 10);
+          var min = m[2] ? parseInt(m[2], 10) : 0;
+          var ap = m[3];
+          if (ap === "pm" && h < 12) h += 12;
+          if (ap === "am" && h === 12) h = 24;
+          if (!ap && h >= 1 && h <= 7) h += 12;
+          return h * 60 + min;
+        }
+        if (s.indexOf("morning") !== -1 || s.indexOf("breakfast") !== -1) return 570;
         if (s.indexOf("afternoon") !== -1) return 870;
+        if (s.indexOf("brunch") !== -1 || s.indexOf("lunch") !== -1 || s.indexOf("noon") !== -1) return 720;
         if (s.indexOf("evening") !== -1) return 1140;
         if (s.indexOf("late") !== -1) return 1410;
-        var m = s.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
-        if (!m) return 900;
-        var h = parseInt(m[1], 10);
-        var min = m[2] ? parseInt(m[2], 10) : 0;
-        var ap = m[3];
-        if (ap === "pm" && h < 12) h += 12;
-        if (ap === "am" && h === 12) h = 24;
-        if (!ap && h >= 1 && h <= 7) h += 12;
-        return h * 60 + min;
+        if (s.indexOf("night") !== -1) return 1260;
+        return 900;
       }
 
       function inferCoords(text) {
@@ -3223,12 +3226,13 @@
       }
 
       function renderResetModal() {
+        var baselineSandboxCount = BASELINE_ITEMS.filter(function (i) { return i.day === "SANDBOX"; }).length;
         var html =
           '<div class="modal-header" data-modal="sandbox">' +
             '<h3>🎄 Reset to Baseline?</h3>' +
             '<button type="button" class="close-btn" data-action="close-modal">✕</button>' +
           '</div>' +
-          '<p style="margin:0; font-size:13px; color:#3F3F46;">This restores the full confirmed holiday itinerary (Dec 10–14) and all 10 Idea Sandbox items back to the baseline plan.</p>' +
+          '<p style="margin:0; font-size:13px; color:#3F3F46;">This restores the full confirmed holiday itinerary (Dec 10–14) and all ' + baselineSandboxCount + ' Idea Sandbox items back to the baseline plan.</p>' +
           '<div style="display:flex; justify-content:flex-end; gap:8px;">' +
             '<button type="button" class="btn-pill btn-forest" data-action="close-modal">Cancel</button>' +
             '<button type="button" class="btn-pill btn-cranberry" data-action="confirm-reset">Yes, Reset to Baseline</button>' +
@@ -3513,10 +3517,13 @@
           if (!target) return;
           var efd = new FormData(form);
           var prevAddr = target.address;
+          var prevTime = target.time;
           target.title = String(efd.get("title") || target.title).trim();
           target.day = String(efd.get("day") || target.day);
           target.time = String(efd.get("time") || target.time).trim();
-          target.mins = parseTimeMinutes(target.time);
+          if (target.time !== prevTime) {
+            target.mins = parseTimeMinutes(target.time);
+          }
           target.confirmed = efd.get("confirmed") === "true" && target.day !== "SANDBOX";
           target.category = String(efd.get("category") || target.category);
           target.address = String(efd.get("address") || target.address).trim();
