@@ -7,7 +7,7 @@ import vm from "node:vm";
 const HTML = fs.readFileSync(path.resolve(process.cwd(), "index.html"), "utf8");
 const SCRIPT = [...HTML.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].at(-1)[1];
 
-function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https:", items = null, geolocation = null, permissionState = null } = {}) {
+function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https:", items = null, legacyStore = null, geolocation = null, permissionState = null } = {}) {
   const byId = new Map();
   const clicks = [];
   const maps = [];
@@ -123,7 +123,10 @@ function bootApp({ provideLeaflet = true, onHeadAppend = null, protocol = "https
   const nav = {};
   if (geolocation) nav.geolocation = geolocation;
   if (permissionState) nav.permissions = { query: () => Promise.resolve({ state: permissionState }) };
-  const store = new Map(items ? [["cult_leaders_nyc_2026_v7", JSON.stringify(items)]] : []);
+  const store = new Map(items ? [["cult_leaders_nyc_2026_v8", JSON.stringify(items)]] : []);
+  if (legacyStore) {
+    for (const [k, v] of Object.entries(legacyStore)) store.set(k, JSON.stringify(v));
+  }
   vm.runInContext(SCRIPT, vm.createContext({
     window: win,
     document: {
@@ -302,4 +305,50 @@ test("Google Maps links use clean venue/address queries, exact coordinates for v
   });
   customApp.click("switch-tab", { "data-tab": "daymap" });
   assert.match(customApp.maps[0].markers[1].popupHtml, /query=Dead%20Rabbit%2C%20FiDi/);
+});
+
+test("Baseline reflects Indienne 9:00 PM, unconfirmed Love Thy Neighbor, NR ramen/cocktails, La Dong Sat lunch, and v7/v6->v8 migration", () => {
+  const app = bootApp();
+  const sched = app.byId.get("view-schedule").innerHTML;
+
+  const cards = sched.split("</article>");
+
+  // Indienne updated to 9:00 PM (not 9:30 PM)
+  const indienneCard = cards.find((c) => c.includes('<h3 class="stop-title">Indienne</h3>')) || "";
+  assert.match(indienneCard, /9:00 PM/);
+  assert.doesNotMatch(indienneCard, /9:30/);
+
+  // NR is Japanese ramen & craft cocktails, not French
+  const nrCard = cards.find((c) => c.includes('<h3 class="stop-title">NR</h3>')) || "";
+  assert.match(nrCard, /Japanese ramen/i);
+  assert.doesNotMatch(nrCard, /French/i);
+
+  // La Dong is scheduled on Saturday 12/12 at 11 E 17th St
+  app.click("select-day", { "data-day": "12/12/2026" });
+  const satHtml = app.byId.get("view-schedule").innerHTML;
+  assert.match(satHtml, /La Dong/);
+  assert.match(satHtml, /11 E 17th St, New York, NY 10003/);
+  assert.match(satHtml, /query=La%20Dong%2C%2011%20E%2017th%20St%2C%20New%20York%2C%20NY%2010003/);
+
+  // Love Thy Neighbor is unconfirmed and filtered out under Confirmed Only
+  assert.match(satHtml, /Love Thy Neighbor/);
+  app.click("set-status-filter", { "data-status": "CONFIRMED" });
+  assert.doesNotMatch(app.byId.get("view-schedule").innerHTML, /Love Thy Neighbor/);
+
+  // Migration from v7 preserves comments, votes, custom stops, and commented dropped stops
+  const migrated = bootApp({
+    legacyStore: {
+      cult_leaders_nyc_2026_v7: [
+        { id: "sat-4", votes: 11, comments: [{ author: "Sam", text: "get yuzu ramen" }] },
+        { id: "sat-lunch", day: "12/12/2026", title: "Flexible Brooklyn lunch", votes: 2, comments: [{ author: "Sam", text: "backup idea" }] },
+        { id: "custom-99", day: "12/12/2026", time: "2:00 PM", mins: 840, confirmed: false, category: "Drinks", title: "Attaboy", address: "134 Eldridge St", lat: 40.7188, lng: -73.9913, votes: 3, comments: [] }
+      ]
+    }
+  });
+  const migSched = migrated.byId.get("view-schedule").innerHTML;
+  assert.match(migSched, /Attaboy/);
+  assert.match(migSched, /La Dong/);
+  assert.match(migSched, /<span>11<\/span>/);
+  // Commented dropped sat-lunch moved to Sandbox (9 baseline + 1 migrated = 10)
+  assert.equal(migrated.byId.get("sandbox-count-chip").textContent, "10");
 });
